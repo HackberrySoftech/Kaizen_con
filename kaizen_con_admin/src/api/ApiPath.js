@@ -840,6 +840,12 @@ export const createSession = async (sessionData) => {
       day: toOptionalInt(sessionData.day, 1),
     };
 
+    // Display rank per speaker, in the same order as speaker_ids (1 is shown first).
+    // The API needs exactly one rank per speaker; when omitted it keeps the saved ranks.
+    const rankList = Array.isArray(sessionData.rank) ? sessionData.rank.map(Number) : [];
+    const hasRank = rankList.length > 0 && rankList.length === speakerIdsList.length;
+    if (hasRank) payload.rank = rankList;
+
     // Optional PDF (field `session_pdf`, max 25 MB). The API only accepts the file as
     // multipart/form-data, so switch to FormData when one is attached; otherwise keep JSON.
     const pdf = sessionData.session_pdf;
@@ -853,6 +859,7 @@ export const createSession = async (sessionData) => {
       // Multipart takes speaker_ids as a comma-separated string. Sent empty on edit so
       // removing every presenter still clears them; omitted on create.
       if (speakerIdsList.length > 0 || payload.id) body.append('speaker_ids', speakerIdsList.join(','));
+      if (hasRank) body.append('rank', rankList.join(','));
       ['category', 'title', 'description', 'key_learning_objectives', 'event_date', 'start_time', 'end_time', 'venue', 'room'].forEach((k) => {
         body.append(k, payload[k] ?? '');
       });

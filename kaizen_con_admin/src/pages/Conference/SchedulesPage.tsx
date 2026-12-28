@@ -22,6 +22,7 @@ const sessionPdfUrl = (path?: string | null) => {
 import { useToast } from "../../context/ToastContext";
 import Swal from "sweetalert2";
 import { MultiSelectSpeakers } from "../../components/common/MultiSelectSpeakers";
+import SpeakerRankList from "../../components/common/SpeakerRankList";
 import { DatePicker } from "../../components/common/DatePicker";
 import { TimePicker } from "../../components/common/TimePicker";
 import RichTextEditor from "../../components/common/RichTextEditor";
@@ -514,6 +515,8 @@ export default function SchedulesPage() {
       const payload = {
         id: editingSession ? editingSession.id : null,
         speaker_ids: selectedSpeakerIds,
+        // The list order is the display order, so rank is the 1-based position
+        rank: selectedSpeakerIds.map((_, index) => index + 1),
         category,
         title: titleTrimmed,
         description: description.trim(),
@@ -1148,6 +1151,12 @@ export default function SchedulesPage() {
                     />
                   </div>
                 </div>
+
+                <SpeakerRankList
+                  speakers={speakers}
+                  selectedIds={selectedSpeakerIds}
+                  onChange={setSelectedSpeakerIds}
+                />
 
                 {/* Section 3: Date & Times in 3 columns */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 sm:gap-6">

@@ -972,7 +972,7 @@ export default function LiveTranscriptPage() {
               <div className="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-xs">
                 <div className="flex items-center justify-between mb-4 border-b border-gray-100 dark:border-gray-700 pb-3">
                   <h3 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                    <WaveformIcon className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                    <WaveformIcon className="w-5 h-5 text-brand-500 dark:text-brand-400" />
                     <span>Audio Source</span>
                   </h3>
                   <div className="flex p-0.5 rounded-lg bg-gray-100 dark:bg-gray-700/60 text-xs font-medium">
@@ -980,7 +980,7 @@ export default function LiveTranscriptPage() {
                       type="button"
                       onClick={() => setActiveTab("record")}
                       className={`px-3 py-1 rounded-md transition-all ${activeTab === "record"
-                        ? "bg-white dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 shadow-xs font-semibold"
+                        ? "bg-white dark:bg-gray-800 text-brand-500 dark:text-brand-400 shadow-xs font-semibold"
                         : "text-gray-500 hover:text-gray-900 dark:hover:text-white"
                         }`}
                     >
@@ -990,7 +990,7 @@ export default function LiveTranscriptPage() {
                       type="button"
                       onClick={() => setActiveTab("upload")}
                       className={`px-3 py-1 rounded-md transition-all ${activeTab === "upload"
-                        ? "bg-white dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 shadow-xs font-semibold"
+                        ? "bg-white dark:bg-gray-800 text-brand-500 dark:text-brand-400 shadow-xs font-semibold"
                         : "text-gray-500 hover:text-gray-900 dark:hover:text-white"
                         }`}
                     >
@@ -1009,7 +1009,7 @@ export default function LiveTranscriptPage() {
                     value={languageId}
                     onChange={(e) => handleLanguageChange(e.target.value)}
                     disabled={isTranscribing}
-                    className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-indigo-500 min-w-[180px]"
+                    className="px-2.5 py-1.5 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-brand-500 min-w-[180px]"
                   >
                     {APP_LANGUAGES.map((l) => (
                       <option key={l.id} value={l.id}>
@@ -1031,7 +1031,7 @@ export default function LiveTranscriptPage() {
                               ? audioLevel > 5
                                 ? "bg-emerald-500/15 text-emerald-600 ring-8 ring-emerald-500/25 animate-pulse"
                                 : "bg-rose-500/10 text-rose-600 ring-8 ring-rose-500/20 animate-pulse"
-                              : "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400"
+                              : "bg-brand-50 dark:bg-brand-900/30 text-brand-500 dark:text-brand-400"
                           }`}
                         >
                           <MicrophoneIcon className="w-10 h-10" />
@@ -1108,7 +1108,7 @@ export default function LiveTranscriptPage() {
                 {/* TAB 2: AUDIO FILE UPLOAD */}
                 {activeTab === "upload" && (
                   <div className="space-y-4">
-                    <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl p-6 text-center hover:border-indigo-500 transition-colors bg-gray-50/50 dark:bg-gray-750">
+                    <div className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl p-6 text-center hover:border-brand-500 transition-colors bg-gray-50/50 dark:bg-gray-750">
                       <input
                         type="file"
                         id="audioFileInput"
@@ -1128,7 +1128,7 @@ export default function LiveTranscriptPage() {
                         htmlFor="audioFileInput"
                         className="cursor-pointer flex flex-col items-center justify-center space-y-2"
                       >
-                        <div className="w-12 h-12 rounded-full bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                        <div className="w-12 h-12 rounded-full bg-brand-50 dark:bg-brand-900/30 text-brand-500 dark:text-brand-400 flex items-center justify-center">
                           <CloudUploadIcon className="w-6 h-6" />
                         </div>
                         <div className="text-sm font-semibold text-gray-700 dark:text-gray-200">
@@ -1149,7 +1149,7 @@ export default function LiveTranscriptPage() {
                       disabled={isTranscribing || !selectedFile}
                       className={`w-full py-3 px-4 rounded-xl font-semibold text-sm transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer ${isTranscribing || !selectedFile
                         ? "bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed"
-                        : "bg-indigo-600 hover:bg-indigo-700 text-white shadow-md hover:shadow-lg"
+                        : "bg-brand-500 hover:bg-brand-600 text-white shadow-md hover:shadow-lg"
                         }`}
                     >
                       {isTranscribing ? (
@@ -1172,7 +1172,7 @@ export default function LiveTranscriptPage() {
                   <div className="mt-4 p-3 rounded-lg bg-gray-100 dark:bg-gray-750 border border-gray-200 dark:border-gray-700">
                     <div className="flex items-center justify-between mb-1.5 text-xs text-gray-500 dark:text-gray-400">
                       <span className="flex items-center gap-1 font-semibold text-gray-700 dark:text-gray-300">
-                        <AudioSpeakerIcon className="w-3.5 h-3.5 text-indigo-500" />
+                        <AudioSpeakerIcon className="w-3.5 h-3.5 text-brand-500" />
                         <span>Audio Playback</span>
                         {isPlayingAudio && (
                           <span className="ml-1 px-1.5 py-0.5 rounded text-[10px] bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300 animate-pulse font-medium">
@@ -1212,7 +1212,7 @@ export default function LiveTranscriptPage() {
                 <div className="flex items-start justify-between gap-2 border-b border-gray-100 dark:border-gray-700 pb-3">
                   <div>
                     <h3 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                      <PdfFileIcon className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                      <PdfFileIcon className="w-5 h-5 text-brand-500 dark:text-brand-400" />
                       <span>Session Report PDF</span>
                     </h3>
                     <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
@@ -1243,7 +1243,7 @@ export default function LiveTranscriptPage() {
                     value={selectedScheduleId}
                     onChange={(e) => setSelectedScheduleId(e.target.value)}
                     disabled={isLoadingSchedules || isGeneratingSummary}
-                    className="w-full text-xs px-3 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200 outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 disabled:opacity-60 cursor-pointer"
+                    className="w-full text-xs px-3 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200 outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 disabled:opacity-60 cursor-pointer"
                   >
                     <option value="">
                       {isLoadingSchedules ? "Loading schedules..." : "-- Select Schedule --"}
@@ -1293,12 +1293,12 @@ export default function LiveTranscriptPage() {
                   />
                   <label
                     htmlFor="clinical-document-input"
-                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-dashed border-gray-300 dark:border-gray-600 bg-gray-50/60 dark:bg-gray-900/50 hover:border-purple-400 text-xs text-gray-600 dark:text-gray-300 cursor-pointer transition-colors"
+                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-dashed border-gray-300 dark:border-gray-600 bg-gray-50/60 dark:bg-gray-900/50 hover:border-brand-400 text-xs text-gray-600 dark:text-gray-300 cursor-pointer transition-colors"
                   >
                     <span className="truncate">
                       {reportDocumentFile ? reportDocumentFile.name : "Choose PDF, DOCX or PPTX..."}
                     </span>
-                    <span className="shrink-0 text-[11px] font-semibold text-purple-600 dark:text-purple-400">
+                    <span className="shrink-0 text-[11px] font-semibold text-brand-500 dark:text-brand-400">
                       {reportDocumentFile
                         ? `${(reportDocumentFile.size / (1024 * 1024)).toFixed(2)} MB`
                         : "Browse"}
@@ -1339,12 +1339,12 @@ export default function LiveTranscriptPage() {
                   />
                   <label
                     htmlFor="clinical-audio-input"
-                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-dashed border-gray-300 dark:border-gray-600 bg-gray-50/60 dark:bg-gray-900/50 hover:border-purple-400 text-xs text-gray-600 dark:text-gray-300 cursor-pointer transition-colors"
+                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-dashed border-gray-300 dark:border-gray-600 bg-gray-50/60 dark:bg-gray-900/50 hover:border-brand-400 text-xs text-gray-600 dark:text-gray-300 cursor-pointer transition-colors"
                   >
                     <span className="truncate">
                       {reportAudioFile ? reportAudioFile.name : "Choose speaker audio (auto-filled from recording/upload)..."}
                     </span>
-                    <span className="shrink-0 text-[11px] font-semibold text-purple-600 dark:text-purple-400">
+                    <span className="shrink-0 text-[11px] font-semibold text-brand-500 dark:text-brand-400">
                       {reportAudioFile
                         ? `${(reportAudioFile.size / (1024 * 1024)).toFixed(2)} MB`
                         : "Browse"}
@@ -1370,7 +1370,7 @@ export default function LiveTranscriptPage() {
                     !selectedScheduleId ||
                     (!fullTranscriptText.trim() && !reportDocumentFile)
                   }
-                  className="w-full py-2.5 px-4 rounded-xl font-semibold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer bg-purple-600 hover:bg-purple-700 text-white shadow-md disabled:bg-gray-200 dark:disabled:bg-gray-700 disabled:text-gray-400 disabled:shadow-none disabled:cursor-not-allowed"
+                  className="w-full py-2.5 px-4 rounded-xl font-semibold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer bg-brand-500 hover:bg-brand-600 text-white shadow-md disabled:bg-gray-200 dark:disabled:bg-gray-700 disabled:text-gray-400 disabled:shadow-none disabled:cursor-not-allowed"
                 >
                   {isGeneratingSummary ? (
                     <>
@@ -1401,8 +1401,8 @@ export default function LiveTranscriptPage() {
                       </span>
                     )}
                     {isTranscribing && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 animate-pulse flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-100 dark:bg-brand-950/60 text-brand-600 dark:text-brand-300 border border-brand-200 dark:border-brand-800 animate-pulse flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-brand-500" />
                         <span>Transcribing...</span>
                       </span>
                     )}
@@ -1427,7 +1427,7 @@ export default function LiveTranscriptPage() {
                       type="button"
                       onClick={() => setViewTab("formatted")}
                       className={`px-2.5 py-1 rounded-md transition-all ${viewTab === "formatted"
-                        ? "bg-white dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 font-semibold shadow-xs"
+                        ? "bg-white dark:bg-gray-800 text-brand-500 dark:text-brand-400 font-semibold shadow-xs"
                         : "text-gray-500 hover:text-gray-900 dark:hover:text-white"
                         }`}
                     >
@@ -1437,7 +1437,7 @@ export default function LiveTranscriptPage() {
                       type="button"
                       onClick={() => setViewTab("plain")}
                       className={`px-2.5 py-1 rounded-md transition-all ${viewTab === "plain"
-                        ? "bg-white dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 font-semibold shadow-xs"
+                        ? "bg-white dark:bg-gray-800 text-brand-500 dark:text-brand-400 font-semibold shadow-xs"
                         : "text-gray-500 hover:text-gray-900 dark:hover:text-white"
                         }`}
                     >
@@ -1458,7 +1458,7 @@ export default function LiveTranscriptPage() {
                     placeholder="Search spoken words..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="px-2.5 py-1 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-indigo-500 w-56"
+                    className="px-2.5 py-1 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-brand-500 w-56"
                   />
                 </div>
               )}
@@ -1485,7 +1485,7 @@ export default function LiveTranscriptPage() {
                 {/* Batch Transcribing Loading State */}
                 {isTranscribing && turns.length === 0 && (
                   <div className="h-full min-h-[350px] flex flex-col items-center justify-center text-center space-y-4">
-                    <div className="w-12 h-12 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+                    <div className="w-12 h-12 border-3 border-brand-500 border-t-transparent rounded-full animate-spin" />
                     <div>
                       <h4 className="text-sm font-semibold text-gray-800 dark:text-gray-200">
                         Processing Audio with ElevenLabs Scribe
@@ -1511,10 +1511,10 @@ export default function LiveTranscriptPage() {
                             <button
                               type="button"
                               onClick={() => handleSeekAudio(turn.startTime)}
-                              className="text-[11px] font-mono text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center gap-1.5 cursor-pointer bg-white dark:bg-gray-800 px-2 py-0.5 rounded border border-gray-200 dark:border-gray-700"
+                              className="text-[11px] font-mono text-gray-500 dark:text-gray-400 hover:text-brand-500 dark:hover:text-brand-400 flex items-center gap-1.5 cursor-pointer bg-white dark:bg-gray-800 px-2 py-0.5 rounded border border-gray-200 dark:border-gray-700"
                               title="Jump audio to this timestamp"
                             >
-                              <PlayIcon className="w-2.5 h-2.5 text-indigo-500" />
+                              <PlayIcon className="w-2.5 h-2.5 text-brand-500" />
                               <span>
                                 {formatTimestamp(turn.startTime)} -{" "}
                                 {formatTimestamp(turn.endTime)}
@@ -1527,7 +1527,7 @@ export default function LiveTranscriptPage() {
                                 {turn.audioEvents.map((evt, i) => (
                                   <span
                                     key={i}
-                                    className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 italic"
+                                    className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-brand-100 dark:bg-brand-900/40 text-brand-600 dark:text-brand-300 italic"
                                   >
                                     [{evt}]
                                   </span>
@@ -1546,8 +1546,8 @@ export default function LiveTranscriptPage() {
                               <span className="text-gray-400 italic">Transcribing phrase...</span>
                             )}
                             {turn.pending && (
-                              <span className="ml-2 inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 align-middle">
-                                <span className="w-2.5 h-2.5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+                              <span className="ml-2 inline-flex items-center gap-1 text-[10px] font-semibold text-brand-500 dark:text-brand-400 align-middle">
+                                <span className="w-2.5 h-2.5 border-2 border-brand-500 border-t-transparent rounded-full animate-spin" />
                                 Scribe
                               </span>
                             )}
@@ -1558,13 +1558,13 @@ export default function LiveTranscriptPage() {
 
                     {/* LIVE STREAMING TURN BUBBLE (Words written live as speaker speaks) */}
                     {isRecording && (
-                      <div className="p-4 rounded-xl border-2 border-indigo-500/50 bg-indigo-50/60 dark:bg-indigo-950/40 space-y-2 shadow-xs animate-in fade-in duration-100">
+                      <div className="p-4 rounded-xl border-2 border-brand-500/50 bg-brand-50/60 dark:bg-brand-950/40 space-y-2 shadow-xs animate-in fade-in duration-100">
                         <div className="flex items-center justify-between gap-2">
                           <span className="px-2.5 py-1 rounded-lg text-xs font-bold border flex items-center gap-1.5 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800">
                             <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
                             <span>Speaking Live...</span>
                           </span>
-                          <span className="text-[11px] font-mono text-indigo-600 dark:text-indigo-400">
+                          <span className="text-[11px] font-mono text-brand-500 dark:text-brand-400">
                             {formatTimestamp(recordingSeconds)}
                           </span>
                         </div>
@@ -1575,7 +1575,7 @@ export default function LiveTranscriptPage() {
                             <>
                               {liveDraftText && <span>{liveDraftText} </span>}
                               {liveInterimText && (
-                                <span className="text-indigo-700/80 dark:text-indigo-300/80">{liveInterimText}</span>
+                                <span className="text-brand-600/80 dark:text-brand-300/80">{liveInterimText}</span>
                               )}
                             </>
                           ) : (
@@ -1583,7 +1583,7 @@ export default function LiveTranscriptPage() {
                               Listening... Speak into your microphone now to see words live
                             </span>
                           )}
-                          <span className="inline-block w-1.5 h-4 ml-1 bg-indigo-600 dark:bg-indigo-400 animate-pulse align-middle" />
+                          <span className="inline-block w-1.5 h-4 ml-1 bg-brand-500 dark:bg-brand-400 animate-pulse align-middle" />
                         </p>
                       </div>
                     )}
@@ -1636,7 +1636,7 @@ export default function LiveTranscriptPage() {
                       <button
                         type="button"
                         onClick={() => setShowSummaryModal(true)}
-                        className="px-3 py-1.5 rounded-lg border border-purple-300 dark:border-purple-700 bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
+                        className="px-3 py-1.5 rounded-lg border border-brand-300 dark:border-brand-600 bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900/40 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
                       >
                         <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                           <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -1654,7 +1654,7 @@ export default function LiveTranscriptPage() {
                         !selectedScheduleId ||
                         (!turns.length && !hasLiveText && !reportDocumentFile)
                       }
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-brand-500 hover:bg-brand-600 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       title={
                         !selectedScheduleId
                           ? "Select a schedule in the Session Report PDF card first"
@@ -1679,11 +1679,11 @@ export default function LiveTranscriptPage() {
 
               {/* INLINE GENERATED REPORT PDF CARD */}
               {reportPdfUrl && (
-                <div className="p-4 sm:p-5 border-t border-purple-100 dark:border-purple-900/50 bg-gradient-to-br from-purple-50/50 to-indigo-50/30 dark:from-purple-950/20 dark:to-indigo-950/20 space-y-2.5">
+                <div className="p-4 sm:p-5 border-t border-brand-100 dark:border-brand-900/50 bg-gradient-to-br from-brand-50/50 to-brand-50/30 dark:from-brand-950/20 dark:to-brand-950/20 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-purple-900 dark:text-purple-300">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-brand-900 dark:text-brand-300">
                         Session Report PDF Ready — {reportFilename}
                       </h4>
                     </div>
@@ -1691,14 +1691,14 @@ export default function LiveTranscriptPage() {
                       <button
                         type="button"
                         onClick={() => setShowSummaryModal(true)}
-                        className="px-2.5 py-1 text-xs font-medium rounded-md bg-white dark:bg-gray-800 border border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/40 transition-colors cursor-pointer"
+                        className="px-2.5 py-1 text-xs font-medium rounded-md bg-white dark:bg-gray-800 border border-brand-200 dark:border-brand-800 text-brand-600 dark:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-900/40 transition-colors cursor-pointer"
                       >
                         Preview PDF
                       </button>
                       <button
                         type="button"
                         onClick={handleDownloadReportPdf}
-                        className="px-2.5 py-1 text-xs font-semibold rounded-md bg-purple-600 hover:bg-purple-700 text-white transition-colors cursor-pointer"
+                        className="px-2.5 py-1 text-xs font-semibold rounded-md bg-brand-500 hover:bg-brand-600 text-white transition-colors cursor-pointer"
                       >
                         Download PDF
                       </button>
@@ -1723,7 +1723,7 @@ export default function LiveTranscriptPage() {
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-purple-100 dark:bg-purple-900/50 text-purple-600 dark:text-purple-300 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-brand-100 dark:bg-brand-900/50 text-brand-500 dark:text-brand-300 flex items-center justify-center">
                   <PdfFileIcon className="w-4 h-4" />
                 </div>
                 <div>
@@ -1772,7 +1772,7 @@ export default function LiveTranscriptPage() {
                 <button
                   type="button"
                   onClick={handleDownloadReportPdf}
-                  className="px-3.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-xs font-semibold text-white transition-colors cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white transition-colors cursor-pointer"
                 >
                   Download PDF
                 </button>
