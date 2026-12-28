@@ -31,6 +31,8 @@ export const TimePicker: React.FC<TimePickerProps> = ({
       enableTime: true,
       noCalendar: true,
       time_24hr: false,
+      // The native mobile input would inherit the "hidden" class and never show
+      disableMobile: true,
       enableSeconds: enableSeconds,
       dateFormat: enableSeconds ? "H:i:S" : "H:i",
       altInput: true,

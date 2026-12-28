@@ -1559,7 +1559,9 @@ export const getCampaigns = async (offset = 0, limit = 10, campaignId = null) =>
  *   "followup_delay_minutes": 1,
  *   "sending_delay_seconds": 3600,
  *   "max_followups": 10,
- *   "max_sends_per_day": 1
+ *   "max_sends_per_day": 1,
+ *   "send_start_time": "10:30",               // optional, daily earliest send time (Asia/Kolkata)
+ *   "scheduled_start_at": "2027-01-05T10:30"  // optional, future auto-start (Asia/Kolkata)
  * }
  *
  * @param {Object} campaignData
@@ -1606,6 +1608,15 @@ export const createCampaign = async (campaignData) => {
 
       if (campaignData.max_sends_per_day !== undefined && campaignData.max_sends_per_day !== null && campaignData.max_sends_per_day !== '') {
         formData.append('max_sends_per_day', String(campaignData.max_sends_per_day));
+      }
+
+      // Both are optional: leave them out entirely when empty so the backend defaults apply
+      if (campaignData.send_start_time) {
+        formData.append('send_start_time', String(campaignData.send_start_time));
+      }
+
+      if (campaignData.scheduled_start_at) {
+        formData.append('scheduled_start_at', String(campaignData.scheduled_start_at));
       }
 
       if (campaignData.re_mail !== undefined) {

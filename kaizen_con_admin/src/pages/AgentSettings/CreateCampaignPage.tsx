@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router";
 import PageMeta from "../../components/common/PageMeta";
 import { AdminPageContainer } from "../../components/common/AdminPageContainer";
+import { DateTimePicker } from "../../components/common/DateTimePicker";
+import { TimePicker } from "../../components/common/TimePicker";
 import {
   createCampaign,
   getAllEmailAgentContacts,
@@ -31,6 +33,11 @@ export interface TemplateOption {
 const MAX_ATTACHMENTS = 5;
 const MAX_TOTAL_SIZE = 15 * 1024 * 1024; // 15 MB
 const ALLOWED_EXTENSIONS = [".pdf", ".jpg", ".jpeg", ".png", ".docx", ".pptx", ".xlsx"];
+
+// The API reads schedule times without an offset as Asia/Kolkata (UTC+05:30, no DST)
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const getCurrentIstDateTime = () =>
+  new Date(Date.now() + IST_OFFSET_MS).toISOString().slice(0, 16);
 
 const formatFileSize = (bytes?: number) => {
   if (!bytes || bytes === 0) return "0 B";
@@ -91,6 +98,8 @@ export default function CreateCampaignPage() {
     sending_delay_seconds: 30,
     max_followups: 1,
     max_sends_per_day: 1000,
+    send_start_time: "",
+    scheduled_start_at: "",
     re_mail: true,
     only_register_delegate: false,
     contact_ids: [] as string[],
@@ -394,6 +403,17 @@ export default function CreateCampaignPage() {
       return;
     }
 
+    // Both values are IST "YYYY-MM-DDTHH:MM" strings, so they compare chronologically
+    if (formData.scheduled_start_at && formData.scheduled_start_at <= getCurrentIstDateTime()) {
+      Swal.fire({
+        title: "Invalid Schedule",
+        text: "The scheduled start must be a future date and time (IST).",
+        icon: "warning",
+        confirmButtonColor: "#AA2D7B",
+      });
+      return;
+    }
+
     const isDark = document.documentElement.classList.contains("dark");
 
     if (formData.contact_ids.length === 0) {
@@ -426,6 +446,8 @@ export default function CreateCampaignPage() {
         sending_delay_seconds: Number(formData.sending_delay_seconds) || 0,
         max_followups: Number(formData.max_followups) || 0,
         max_sends_per_day: Number(formData.max_sends_per_day) || 10,
+        send_start_time: formData.send_start_time || undefined,
+        scheduled_start_at: formData.scheduled_start_at || undefined,
         re_mail: Boolean(formData.re_mail),
         only_register_delegate: formData.only_register_delegate,
         attachments: attachments,
@@ -445,6 +467,7 @@ export default function CreateCampaignPage() {
             <p style="color: #6b7280; margin-bottom: 4px;"><b>Status:</b> <span style="font-weight: 600; text-transform: uppercase;">${response?.status || "pending"}</span></p>
             <p style="color: #6b7280; margin-bottom: 4px;"><b>Target Contacts:</b> ${formData.contact_ids.length} recipients</p>
             <p style="color: #6b7280; margin-bottom: 4px;"><b>Templates:</b> ${formData.template_ids.length} selected</p>
+            ${formData.scheduled_start_at ? `<p style="color: #6b7280; margin-bottom: 4px;"><b>Scheduled Start:</b> ${formData.scheduled_start_at.replace("T", " ")} IST (approve the campaign before then)</p>` : ""}
             ${attachments.length > 0 ? `<p style="color: #6b7280; margin-bottom: 4px;"><b>Attachments:</b> ${attachments.length} file(s) (${formatFileSize(totalAttachmentSize)})</p>` : ""}
           </div>
         `,
@@ -1026,6 +1049,65 @@ export default function CreateCampaignPage() {
                 />
                 <p className="text-[11px] text-gray-400 mt-1">
                   Daily throttle quota for this campaign (e.g. 100)
+                </p>
+              </div>
+
+              {/* Scheduled Start */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                    Scheduled Start (IST) - Optional
+                  </label>
+                  {formData.scheduled_start_at && (
+                    <button
+                      type="button"
+                      onClick={() => setFormData((prev) => ({ ...prev, scheduled_start_at: "" }))}
+                      className="text-[11px] font-semibold text-[#AA2D7B] dark:text-[#D85A9A] hover:underline cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <DateTimePicker
+                  value={formData.scheduled_start_at}
+                  onChange={(value) =>
+                    setFormData((prev) => ({ ...prev, scheduled_start_at: value }))
+                  }
+                  minDate={getCurrentIstDateTime()}
+                  className="[&_input]:rounded-lg [&_input]:border-gray-300"
+                />
+                <p className="text-[11px] text-gray-400 mt-1">
+                  Starts automatically at this time if the campaign is approved. Leave empty to start it manually.
+                </p>
+              </div>
+
+              {/* Daily Send Start Time */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                    Daily Send Start Time (IST) - Optional
+                  </label>
+                  {formData.send_start_time && (
+                    <button
+                      type="button"
+                      onClick={() => setFormData((prev) => ({ ...prev, send_start_time: "" }))}
+                      className="text-[11px] font-semibold text-[#AA2D7B] dark:text-[#D85A9A] hover:underline cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <TimePicker
+                  value={formData.send_start_time}
+                  onChange={(value) =>
+                    setFormData((prev) => ({ ...prev, send_start_time: value }))
+                  }
+                  enableSeconds={false}
+                  className="[&_input]:rounded-lg [&_input]:border-gray-300"
+                />
+                <p className="text-[11px] text-gray-400 mt-1">
+                  Earliest time emails go out each day. If empty, uses the{" "}
+                  {formData.scheduled_start_at ? "scheduled start time" : "default of 15:20 IST"}.
                 </p>
               </div>
 
