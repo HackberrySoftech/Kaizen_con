@@ -2367,7 +2367,7 @@ export const previewTemplate = async (templateId, name = 'Dr. Example') => {
  * Create Live Poll API
  * Endpoint: POST http://192.168.29.201:8000/polling/api/admin/polls
  * Header: x-admin-api-key
- * Request: { question: string, options: string[] }
+ * Request: { question: string, options: string[], poll_status?: 'before' | 'after', schedule_id?: number }
  * Response (201): { id, question, options: [{ id, text, votes }], is_active, poll_url, qr_code_url }
  */
 export const createPoll = async (pollData) => {
@@ -2392,6 +2392,10 @@ export const createPoll = async (pollData) => {
     // 'before' | 'after' pairs two polls for the swing comparison; omitted for an ordinary poll
     if (pollData.poll_status) {
       payload.poll_status = pollData.poll_status;
+    }
+    // Links the poll to a session from GET /api/schedules; omitted when none is selected
+    if (pollData.schedule_id) {
+      payload.schedule_id = Number(pollData.schedule_id);
     }
 
     const response = await fetch(`${BASE_URL}/polling/api/admin/polls`, {

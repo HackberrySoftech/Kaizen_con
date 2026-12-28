@@ -11,10 +11,13 @@ import {
   getPollQrCodeUrl,
   downloadPollQrCode,
   getPollsWsUrl,
+  getSchedules,
   BASE_URL,
 } from "../../api/ApiPath";
 import Swal from "sweetalert2";
 import PollSwingView from "./PollSwingView";
+import SchedulePicker from "../../components/common/SchedulePicker";
+import type { ScheduleOption } from "../../components/common/SchedulePicker";
 
 export interface PollOption {
   id: string | number;
@@ -39,7 +42,18 @@ export interface PollItem {
   poll_url?: string;
   qr_code_url?: string;
   pollStage?: "before" | "after" | null;
+  scheduleId?: number | null;
 }
+
+const POLL_STAGES = [
+  { value: "", label: "Ordinary" },
+  { value: "before", label: "Before session" },
+  { value: "after", label: "After session" },
+] as const;
+
+const FIELD_LABEL = "block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5";
+const FIELD_INPUT =
+  "w-full text-sm bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-xl px-3.5 py-2.5 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#AA2D7B]/30 focus:border-[#AA2D7B] transition";
 
 export default function PollsPage() {
   const { success, error: toastError, info } = useToast();
@@ -74,6 +88,12 @@ export default function PollsPage() {
   const [timerMinutes, setTimerMinutes] = useState(5);
   const [category, setCategory] = useState("");
   const [pollStage, setPollStage] = useState<"" | "before" | "after">("");
+  const [scheduleId, setScheduleId] = useState("");
+
+  // Schedules for the create form dropdown
+  const [schedules, setSchedules] = useState<ScheduleOption[]>([]);
+  const [isLoadingSchedules, setIsLoadingSchedules] = useState(false);
+  const [schedulesError, setSchedulesError] = useState<string | null>(null);
 
   // Before/after swing comparison
   const [swingPollId, setSwingPollId] = useState<string | null>(null);
@@ -141,6 +161,7 @@ export default function PollsPage() {
           createdAt: p.created_at || new Date().toISOString(),
           poll_url: p.poll_url,
           pollStage: p.poll_status ?? null,
+          scheduleId: p.schedule_id ?? null,
           qr_code_url: p.qr_code_url
             ? p.qr_code_url.startsWith("http")
               ? p.qr_code_url
@@ -441,6 +462,31 @@ export default function PollsPage() {
     });
   }, [polls, search, statusFilter, categoryFilter]);
 
+  // Load all sessions for the schedule dropdown -> GET /api/schedules
+  const loadSchedules = async () => {
+    setIsLoadingSchedules(true);
+    setSchedulesError(null);
+    try {
+      const list = await getSchedules();
+      const items: ScheduleOption[] = (Array.isArray(list) ? list : []).map((s: any) => ({
+        id: Number(s.id),
+        title: s.title || `Schedule #${s.id}`,
+        date: s.event_date || "",
+        startTime: s.start_time || "",
+        endTime: s.end_time || "",
+        place: [s.room, s.venue].filter(Boolean).join(", "),
+      }));
+      items.sort((a, b) =>
+        `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`)
+      );
+      setSchedules(items);
+    } catch (err: any) {
+      setSchedulesError(err?.message || "Failed to load schedules.");
+    } finally {
+      setIsLoadingSchedules(false);
+    }
+  };
+
   // Open Add Modal
   const handleOpenAddModal = () => {
     setEditingPoll(null);
@@ -455,7 +501,9 @@ export default function PollsPage() {
     setTimerMinutes(5);
     setCategory("");
     setPollStage("");
+    setScheduleId("");
     setIsModalOpen(true);
+    loadSchedules();
   };
 
   // Open the create modal pre-filled from a Before poll, with the stage set to After
@@ -463,6 +511,7 @@ export default function PollsPage() {
     handleOpenAddModal();
     setQuestion(poll.question);
     setOptions(poll.options.map((o) => o.text));
+    setScheduleId(poll.scheduleId ? String(poll.scheduleId) : "");
     setPollStage("after");
   };
 
@@ -471,6 +520,7 @@ export default function PollsPage() {
     handleOpenAddModal();
     setQuestion(beforePoll.question);
     setOptions(beforePoll.options.map((o) => o.text));
+    setScheduleId(beforePoll.scheduleId ? String(beforePoll.scheduleId) : "");
     setPollStage("after");
   };
 
@@ -544,6 +594,7 @@ export default function PollsPage() {
           question: question.trim(),
           options: cleanOptions,
           poll_status: pollStage || undefined,
+          schedule_id: scheduleId ? Number(scheduleId) : undefined,
         });
 
         success("Live poll created successfully via API!");
@@ -1391,21 +1442,27 @@ export default function PollsPage() {
       {/* CREATE / EDIT POLL MODAL */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6 bg-black/60 backdrop-blur-xs overflow-y-auto">
-          <div className="relative w-full max-w-lg md:max-w-xl lg:max-w-2xl max-h-[92vh] sm:max-h-[88vh] bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150 my-auto">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="poll_modal_title"
+            className="relative w-full max-w-5xl max-h-[94vh] bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150 my-auto"
+          >
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-5 py-3 sm:px-6 sm:py-3.5 border-b border-gray-100 dark:border-gray-800 shrink-0 bg-white dark:bg-gray-900">
+            <div className="flex items-center justify-between gap-4 px-5 py-4 sm:px-8 sm:py-5 border-b border-gray-100 dark:border-gray-800 shrink-0 bg-[#AA2D7B]/5 dark:bg-[#AA2D7B]/10">
               <div>
-                <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">
+                <h3 id="poll_modal_title" className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">
                   {editingPoll ? "Edit Conference Poll" : "Create New Live Poll"}
                 </h3>
-                <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                  Configure voting options, session track, and live projector settings.
+                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
+                  Write the question, link it to a session, and add the choices.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition cursor-pointer"
+                aria-label="Close"
+                className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition cursor-pointer"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
@@ -1415,148 +1472,189 @@ export default function PollsPage() {
 
             {/* Modal Form with Scrollable Body and Fixed Footer */}
             <form onSubmit={handleSavePoll} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-              <div className="flex-1 overflow-y-auto p-4 sm:p-5 md:p-6 space-y-3 sm:space-y-3.5">
-                {/* Question */}
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Poll Question / Prompt <span className="text-red-500">*</span>
-                  </label>
-                  <textarea
-                    required
-                    rows={2}
-                    value={question}
-                    onChange={(e) => setQuestion(e.target.value)}
-                    placeholder="e.g. Will robotic surgery outperform human precision by 2030?"
-                    className="w-full text-xs sm:text-sm bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-xl p-2.5 sm:p-3 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#AA2D7B]/30 resize-y"
-                  />
-                </div>
-
-                {/* Initial Status */}
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                    Initial Status
-                  </label>
-                  <select
-                    value={pollStatus}
-                    onChange={(e) => setPollStatus(e.target.value as any)}
-                    className="w-full text-xs bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#AA2D7B]"
-                  >
-                    <option value="active">Active (Live Voting Now)</option>
-                    <option value="draft">Draft (Hidden)</option>
-                    <option value="scheduled">Scheduled</option>
-                    <option value="closed">Closed</option>
-                  </select>
-                </div>
-
-                {/* Before / After stage (needed for swing) */}
-                {!editingPoll && (
+              <div className="flex-1 overflow-y-auto p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-start">
+                {/* Left: question and session */}
+                <div className="space-y-5 min-w-0">
                   <div>
-                    <label
-                      htmlFor="poll_stage"
-                      className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1"
-                    >
-                      Before / After Session
+                    <label htmlFor="poll_question" className={FIELD_LABEL}>
+                      Poll Question / Prompt <span className="text-red-500">*</span>
                     </label>
-                    <select
-                      id="poll_stage"
-                      value={pollStage}
-                      onChange={(e) => setPollStage(e.target.value as "" | "before" | "after")}
-                      className="w-full text-xs bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#AA2D7B]"
-                    >
-                      <option value="">Ordinary poll (no swing)</option>
-                      <option value="before">Before session</option>
-                      <option value="after">After session</option>
-                    </select>
-                    {pollStage && (
-                      <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
-                        Use exactly the same question and options in the Before and After polls so they can be compared.
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {/* Options Dynamic List */}
-                <div className="space-y-2 pt-1">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
-                      Poll Choices / Options <span className="text-red-500">*</span>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={handleAddOptionField}
-                      className="text-xs font-semibold text-[#AA2D7B] hover:text-[#8e2466] flex items-center gap-1 cursor-pointer"
-                    >
-                      + Add Choice
-                    </button>
+                    <textarea
+                      id="poll_question"
+                      required
+                      rows={3}
+                      value={question}
+                      onChange={(e) => setQuestion(e.target.value)}
+                      placeholder="e.g. Will robotic surgery outperform human precision by 2030?"
+                      className={`${FIELD_INPUT} resize-y`}
+                    />
                   </div>
 
-                  <div className="space-y-2 max-h-48 sm:max-h-56 overflow-y-auto pr-1">
-                    {options.map((opt, idx) => (
-                      <div key={idx} className="flex items-center gap-2">
-                        <span className="w-5 text-xs text-gray-400 font-mono text-center shrink-0">
-                          {idx + 1}.
-                        </span>
-                        <input
-                          type="text"
-                          required
-                          value={opt}
-                          onChange={(e) => handleOptionChange(idx, e.target.value)}
-                          placeholder={`Option ${idx + 1}`}
-                          className="flex-1 text-xs bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-1.5 sm:py-2 text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#AA2D7B]"
-                        />
-                        {options.length > 4 && (
+                  {!editingPoll && (
+                    <div>
+                      <label htmlFor="poll_schedule" className={FIELD_LABEL}>
+                        Schedule / Session
+                      </label>
+                      <SchedulePicker
+                        id="poll_schedule"
+                        schedules={schedules}
+                        value={scheduleId}
+                        onChange={setScheduleId}
+                        loading={isLoadingSchedules}
+                      />
+
+                      {schedulesError && (
+                        <p role="alert" className="text-xs text-red-600 dark:text-red-400 mt-1.5">
+                          Could not load schedules: {schedulesError}{" "}
                           <button
                             type="button"
-                            onClick={() => handleRemoveOptionField(idx)}
-                            className="p-1.5 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 shrink-0 cursor-pointer"
+                            onClick={loadSchedules}
+                            className="font-semibold underline cursor-pointer"
                           >
-                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            </svg>
+                            Retry
                           </button>
-                        )}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Before / After stage (needed for swing) */}
+                  {!editingPoll && (
+                    <fieldset>
+                      <legend className={FIELD_LABEL}>Before / After Session</legend>
+                      <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
+                        {POLL_STAGES.map((stage) => (
+                          <label
+                            key={stage.value}
+                            className={`flex items-center justify-center text-center px-2 py-2 rounded-lg text-xs sm:text-sm font-semibold cursor-pointer transition focus-within:ring-2 focus-within:ring-[#AA2D7B]/40 ${
+                              pollStage === stage.value
+                                ? "bg-white dark:bg-gray-900 text-[#AA2D7B] dark:text-[#D85A9A] shadow-sm"
+                                : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="poll_stage"
+                              value={stage.value}
+                              checked={pollStage === stage.value}
+                              onChange={() => setPollStage(stage.value)}
+                              className="sr-only"
+                            />
+                            {stage.label}
+                          </label>
+                        ))}
                       </div>
-                    ))}
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1.5">
+                        {pollStage
+                          ? "Use exactly the same question and options in the Before and After polls so they can be compared."
+                          : "An ordinary poll has no before/after comparison."}
+                      </p>
+                    </fieldset>
+                  )}
+
+                  <div>
+                    <label htmlFor="poll_initial_status" className={FIELD_LABEL}>
+                      Initial Status
+                    </label>
+                    <select
+                      id="poll_initial_status"
+                      value={pollStatus}
+                      onChange={(e) => setPollStatus(e.target.value as any)}
+                      className={`${FIELD_INPUT} cursor-pointer`}
+                    >
+                      <option value="active">Active (Live Voting Now)</option>
+                      <option value="draft">Draft (Hidden)</option>
+                      <option value="scheduled">Scheduled</option>
+                      <option value="closed">Closed</option>
+                    </select>
                   </div>
                 </div>
 
-                {/* Toggles */}
-                <div className="pt-2.5 border-t border-gray-100 dark:border-gray-800 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  <label className="flex items-center gap-2 text-gray-700 dark:text-gray-300 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={allowAnonymous}
-                      onChange={(e) => setAllowAnonymous(e.target.checked)}
-                      className="rounded text-[#AA2D7B] focus:ring-[#AA2D7B]"
-                    />
-                    <span>Allow anonymous delegate voting</span>
-                  </label>
-                  <label className="flex items-center gap-2 text-gray-700 dark:text-gray-300 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={showLiveResults}
-                      onChange={(e) => setShowLiveResults(e.target.checked)}
-                      className="rounded text-[#AA2D7B] focus:ring-[#AA2D7B]"
-                    />
-                    <span>Show real-time percentage bars</span>
-                  </label>
+                {/* Right: choices and display settings */}
+                <div className="space-y-5 min-w-0">
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+                        Poll Choices / Options <span className="text-red-500">*</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleAddOptionField}
+                        className="px-2.5 py-1 -my-1 rounded-lg text-sm font-semibold text-[#AA2D7B] dark:text-[#D85A9A] hover:bg-[#AA2D7B]/10 transition cursor-pointer"
+                      >
+                        + Add Choice
+                      </button>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {options.map((opt, idx) => (
+                        <div key={idx} className="flex items-center gap-2.5">
+                          <span className="w-9 h-9 rounded-lg bg-[#AA2D7B]/10 text-[#AA2D7B] dark:text-[#D85A9A] text-sm font-bold flex items-center justify-center shrink-0">
+                            {idx + 1}
+                          </span>
+                          <input
+                            type="text"
+                            required
+                            value={opt}
+                            onChange={(e) => handleOptionChange(idx, e.target.value)}
+                            placeholder={`Option ${idx + 1}`}
+                            aria-label={`Option ${idx + 1}`}
+                            className={`${FIELD_INPUT} flex-1 min-w-0`}
+                          />
+                          {options.length > 4 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveOptionField(idx)}
+                              aria-label={`Remove option ${idx + 1}`}
+                              className="p-2 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 shrink-0 cursor-pointer"
+                            >
+                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                              </svg>
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-gray-200 dark:border-gray-700 divide-y divide-gray-100 dark:divide-gray-800 text-sm text-gray-700 dark:text-gray-300">
+                    <label className="flex items-center gap-3 px-3.5 py-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={allowAnonymous}
+                        onChange={(e) => setAllowAnonymous(e.target.checked)}
+                        className="w-4 h-4 accent-[#AA2D7B]"
+                      />
+                      <span>Allow anonymous delegate voting</span>
+                    </label>
+                    <label className="flex items-center gap-3 px-3.5 py-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={showLiveResults}
+                        onChange={(e) => setShowLiveResults(e.target.checked)}
+                        className="w-4 h-4 accent-[#AA2D7B]"
+                      />
+                      <span>Show real-time percentage bars</span>
+                    </label>
+                  </div>
                 </div>
               </div>
 
               {/* Modal Fixed Footer */}
-              <div className="px-5 py-3 sm:px-6 sm:py-3.5 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-2.5 bg-gray-50/90 dark:bg-gray-900/90 backdrop-blur-xs shrink-0">
+              <div className="px-5 py-4 sm:px-8 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-2.5 bg-gray-50/90 dark:bg-gray-900/90 backdrop-blur-xs shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
                   disabled={isSubmitting}
-                  className="px-4 py-2 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-200/60 dark:hover:bg-gray-800 rounded-xl transition cursor-pointer"
+                  className="px-5 py-2.5 text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-200/60 dark:hover:bg-gray-800 rounded-xl transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className={`px-5 py-2 text-xs font-semibold text-white rounded-xl shadow-xs transition flex items-center gap-2 ${
+                  className={`px-6 py-2.5 text-sm font-semibold text-white rounded-xl shadow-xs transition flex items-center gap-2 ${
                     isSubmitting
                       ? "bg-gray-400 dark:bg-gray-700 cursor-not-allowed"
                       : "bg-[#AA2D7B] hover:bg-[#8e2466] cursor-pointer"
