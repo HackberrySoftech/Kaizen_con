@@ -12,6 +12,8 @@ import ProtectedRoute from "./components/auth/ProtectedRoute";
 import PublicRoute from "./components/auth/PublicRoute";
 import { ScrollToTop } from "./components/common/ScrollToTop";
 import { ToastProvider } from "./context/ToastContext";
+import { MusicProvider } from "./context/MusicContext";
+import MusicPlayerBar from "./components/common/MusicPlayerBar";
 import { InstantTooltipProvider } from "./components/common/InstantTooltip";
 
 // Kaizen Con Conference & System Pages
@@ -48,6 +50,7 @@ import ModerationPage from "./pages/Moderation/ModerationPage";
 export default function App() {
   return (
     <ToastProvider>
+      <MusicProvider>
       <InstantTooltipProvider>
         <Router  basename="/admin">
           <ScrollToTop />
@@ -180,6 +183,8 @@ export default function App() {
         </Routes>
       </Router>
     </InstantTooltipProvider>
+      <MusicPlayerBar />
+      </MusicProvider>
   </ToastProvider>
 );
 }

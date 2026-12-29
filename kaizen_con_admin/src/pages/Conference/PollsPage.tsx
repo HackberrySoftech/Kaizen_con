@@ -2,8 +2,10 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import PageMeta from "../../components/common/PageMeta";
 import { AdminPageContainer } from "../../components/common/AdminPageContainer";
 import { useToast } from "../../context/ToastContext";
+import { useMusic } from "../../context/MusicContext";
 import {
   createPoll,
+  updatePollStatus,
   deletePoll,
   votePoll,
   getPolls,
@@ -45,6 +47,20 @@ export interface PollItem {
   scheduleId?: number | null;
 }
 
+// GET /polling/api/polls/{id} has no publish_status, so the status already known is used there
+const getPollStatus = (
+  p: { is_active?: boolean; publish_status?: string },
+  knownStatus?: PollItem["status"]
+): PollItem["status"] => {
+  if (p.is_active) return "active";
+  return (p.publish_status ?? knownStatus) === "draft" ? "draft" : "closed";
+};
+
+const PUBLISH_STATUSES = [
+  { value: "active", label: "Active", hint: "Starts live voting now and sends a push notification to all delegates." },
+  { value: "draft", label: "Draft", hint: "Hidden from delegates until you publish it." },
+] as const;
+
 const POLL_STAGES = [
   { value: "", label: "Ordinary" },
   { value: "before", label: "Before session" },
@@ -57,6 +73,7 @@ const FIELD_INPUT =
 
 export default function PollsPage() {
   const { success, error: toastError, info } = useToast();
+  const { playPoll } = useMusic();
 
   // Polls State
   const [polls, setPolls] = useState<PollItem[]>([]);
@@ -105,6 +122,7 @@ export default function PollsPage() {
   const [liveResultsPoll, setLiveResultsPoll] = useState<PollItem | null>(null);
   const [isLiveAutoSync, setIsLiveAutoSync] = useState<boolean>(true);
   const [isSyncingLive, setIsSyncingLive] = useState<boolean>(false);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [syncingPollId, setSyncingPollId] = useState<string | null>(null);
   const [lastSyncedTime, setLastSyncedTime] = useState<string>("");
 
@@ -149,7 +167,7 @@ export default function PollsPage() {
           sessionTitle: p.session_title || `Live Session #${p.id}`,
           speakerName: p.speaker_name,
           type: "single",
-          status: p.is_active ? "active" : "closed",
+          status: getPollStatus(p),
           options: (p.options || []).map((o: any) => ({
             id: String(o.id),
             text: o.text,
@@ -226,7 +244,7 @@ export default function PollsPage() {
                 return {
                   ...item,
                   question: liveData.question || item.question,
-                  status: liveData.is_active ? "active" : "closed",
+                  status: getPollStatus(liveData, item.status),
                   options: opts,
                   totalVotes,
                 };
@@ -241,7 +259,7 @@ export default function PollsPage() {
             return {
               ...prev,
               question: liveData.question || prev.question,
-              status: liveData.is_active ? "active" : "closed",
+              status: getPollStatus(liveData, prev.status),
               options: opts,
               totalVotes,
             };
@@ -253,7 +271,7 @@ export default function PollsPage() {
             return {
               ...prev,
               question: liveData.question || prev.question,
-              status: liveData.is_active ? "active" : "closed",
+              status: getPollStatus(liveData, prev.status),
               options: opts,
               totalVotes,
             };
@@ -590,14 +608,18 @@ export default function PollsPage() {
       // Call createPoll API
       setIsSubmitting(true);
       try {
-        await createPoll({
+        const created = await createPoll({
           question: question.trim(),
           options: cleanOptions,
           poll_status: pollStage || undefined,
           schedule_id: scheduleId ? Number(scheduleId) : undefined,
+          publish_status: pollStatus,
         });
 
-        success("Live poll created successfully via API!");
+        if (created?.is_active) {
+          playPoll({ pollId: created.id, musicUrl: created.music_url });
+        }
+        success(created?.is_active ? "Live poll created successfully via API!" : `Poll saved as ${pollStatus}.`);
         setIsModalOpen(false);
         await fetchPolls();
       } catch (err: any) {
@@ -606,6 +628,41 @@ export default function PollsPage() {
       } finally {
         setIsSubmitting(false);
       }
+    }
+  };
+
+  // Publish a draft, or move a live poll back to draft
+  const handleChangePollStatus = async (p: PollItem, nextStatus: "active" | "draft") => {
+    if (nextStatus === "active") {
+      const result = await Swal.fire({
+        title: "Publish Poll?",
+        text: "This sends a push notification to all delegates and closes the current live poll.",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonColor: "#AA2D7B",
+        cancelButtonColor: "#6B7280",
+        confirmButtonText: "Yes, publish it",
+        cancelButtonText: "Cancel",
+        background: "#ffffff",
+        customClass: {
+          popup: "rounded-2xl shadow-xl border border-gray-100",
+        },
+      });
+      if (!result.isConfirmed) return;
+    }
+
+    setIsUpdatingStatus(true);
+    try {
+      const updated = await updatePollStatus(p.id, nextStatus);
+      if (updated?.is_active) {
+        playPoll({ pollId: updated.id, musicUrl: updated.music_url });
+      }
+      success(nextStatus === "active" ? "Poll is now live." : "Poll moved to draft.");
+      await fetchPolls();
+    } catch (err) {
+      toastError(err instanceof Error ? err.message : "Failed to update poll status.");
+    } finally {
+      setIsUpdatingStatus(false);
     }
   };
 
@@ -1420,6 +1477,17 @@ export default function PollsPage() {
 
                   {/* Right: State Toggles & Edit/Delete */}
                   <div className="flex items-center gap-1.5">
+                    {/* Publish / Move to Draft */}
+                    {(poll.status === "draft" || poll.status === "active") && (
+                      <button
+                        type="button"
+                        onClick={() => handleChangePollStatus(poll, poll.status === "draft" ? "active" : "draft")}
+                        disabled={isUpdatingStatus}
+                        className="px-2.5 py-1.5 text-xs font-semibold text-[#AA2D7B] dark:text-[#D85A9A] bg-[#AA2D7B]/10 hover:bg-[#AA2D7B]/20 rounded-lg transition cursor-pointer disabled:opacity-50"
+                      >
+                        {poll.status === "draft" ? "Publish" : "Move to Draft"}
+                      </button>
+                    )}
                     {/* Delete */}
                     <button
                       onClick={() => handleDeletePoll(poll)}
@@ -1552,22 +1620,34 @@ export default function PollsPage() {
                     </fieldset>
                   )}
 
-                  <div>
-                    <label htmlFor="poll_initial_status" className={FIELD_LABEL}>
-                      Initial Status
-                    </label>
-                    <select
-                      id="poll_initial_status"
-                      value={pollStatus}
-                      onChange={(e) => setPollStatus(e.target.value as any)}
-                      className={`${FIELD_INPUT} cursor-pointer`}
-                    >
-                      <option value="active">Active (Live Voting Now)</option>
-                      <option value="draft">Draft (Hidden)</option>
-                      <option value="scheduled">Scheduled</option>
-                      <option value="closed">Closed</option>
-                    </select>
-                  </div>
+                  <fieldset>
+                    <legend className={FIELD_LABEL}>Initial Status</legend>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {PUBLISH_STATUSES.map((item) => (
+                        <label
+                          key={item.value}
+                          className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-sm font-semibold cursor-pointer transition focus-within:ring-2 focus-within:ring-[#AA2D7B]/30 ${
+                            pollStatus === item.value
+                              ? "border-[#AA2D7B] bg-[#AA2D7B]/5 dark:bg-[#AA2D7B]/10 text-[#AA2D7B] dark:text-[#D85A9A]"
+                              : "border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/80 text-gray-600 dark:text-gray-400 hover:border-[#AA2D7B]/40"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="poll_publish_status"
+                            value={item.value}
+                            checked={pollStatus === item.value}
+                            onChange={() => setPollStatus(item.value)}
+                            className="w-4 h-4 accent-[#AA2D7B] cursor-pointer"
+                          />
+                          {item.label}
+                        </label>
+                      ))}
+                    </div>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1.5">
+                      {PUBLISH_STATUSES.find((item) => item.value === pollStatus)?.hint}
+                    </p>
+                  </fieldset>
                 </div>
 
                 {/* Right: choices and display settings */}

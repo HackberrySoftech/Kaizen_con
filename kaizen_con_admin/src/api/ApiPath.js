@@ -3,7 +3,8 @@ import { clearAuthSession } from "../services/sessionManager";
 // Base API Configuration
 // export const BASE_URL = 'https://34g3qd2p-8000.inc1.devtunnels.ms';
 // export const BASE_URL = 'http://192.168.29.201:8000';
-export const BASE_URL = 'https://api.kaizencon.in'; 
+// Set VITE_API_BASE_URL in .env to use a local or staging server
+export const BASE_URL = (import.meta.env?.VITE_API_BASE_URL || 'https://api.kaizencon.in').replace(/\/+$/, '');
 export const API_BASE_URL = `${BASE_URL}/api`;
 
 //
@@ -657,10 +658,11 @@ export const getDelegateSyncDifferences = async (adminKey) => {
 
 /**
  * Attendance API
- * POST /api/attendance/otp            { schedules_id, valid_seconds }  -> 4-digit code for a session
+ * POST /api/attendance/otp            { schedules_id, valid_seconds, notify }  -> 4-digit code for a session
+ *      notify: true sends a push notification to all delegates
  * GET  /api/attendance/top-delegates  ?limit=&offset=              -> delegates ranked by sessions attended
  */
-export const generateAttendanceOtp = async (schedulesId, validSeconds = 900) => {
+export const generateAttendanceOtp = async (schedulesId, validSeconds = 900, notify = true) => {
   try {
     return await apiJsonRequest(
       API_ENDPOINTS.ATTENDANCE_OTP,
@@ -670,6 +672,7 @@ export const generateAttendanceOtp = async (schedulesId, validSeconds = 900) => 
         body: JSON.stringify({
           schedules_id: Number(schedulesId),
           valid_seconds: Number(validSeconds),
+          notify: Boolean(notify),
         }),
       },
       'Failed to generate attendance code'
@@ -2374,8 +2377,8 @@ export const previewTemplate = async (templateId, name = 'Dr. Example') => {
  * Create Live Poll API
  * Endpoint: POST http://192.168.29.201:8000/polling/api/admin/polls
  * Header: x-admin-api-key
- * Request: { question: string, options: string[], poll_status?: 'before' | 'after', schedule_id?: number }
- * Response (201): { id, question, options: [{ id, text, votes }], is_active, poll_url, qr_code_url }
+ * Request: { question: string, options: string[], poll_status?: 'before' | 'after', schedule_id?: number, publish_status?: 'active' | 'draft' }
+ * Response (201): { id, question, options: [{ id, text, votes }], is_active, publish_status, poll_url, qr_code_url, music_url }
  */
 export const createPoll = async (pollData) => {
   try {
@@ -2403,6 +2406,10 @@ export const createPoll = async (pollData) => {
     // Links the poll to a session from GET /api/schedules; omitted when none is selected
     if (pollData.schedule_id) {
       payload.schedule_id = Number(pollData.schedule_id);
+    }
+    // 'active' starts the poll and notifies all delegates, 'draft' keeps it hidden. The API default is 'active'.
+    if (pollData.publish_status) {
+      payload.publish_status = pollData.publish_status;
     }
 
     const response = await fetch(`${BASE_URL}/polling/api/admin/polls`, {
@@ -2479,6 +2486,36 @@ export const getAdminPolls = async () => {
     return Array.isArray(data) ? data : [];
   } catch (error) {
     console.error('Error in getAdminPolls API:', error);
+    throw error;
+  }
+};
+
+/**
+ * Publish a draft poll, or move a live poll back to draft
+ * Endpoint: PATCH /polling/api/admin/polls/{poll_id}/status
+ * Body: { publish_status: 'active' | 'draft' }
+ * Header: x-admin-api-key
+ * WARNING: 'active' notifies all delegates and closes the current live poll.
+ * @param {number|string} pollId
+ * @param {'active'|'draft'} status
+ * @returns {Promise<any>} The updated poll, including is_active and music_url
+ */
+export const updatePollStatus = async (pollId, status) => {
+  try {
+    return await apiJsonRequest(
+      `${API_ENDPOINTS.POLLS_ADMIN}/${Number(pollId)}/status`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-api-key': import.meta.env?.VITE_POLL_KEY || '',
+        },
+        body: JSON.stringify({ publish_status: status }),
+      },
+      'Failed to update poll status'
+    );
+  } catch (error) {
+    console.error('Error in updatePollStatus API:', error);
     throw error;
   }
 };
@@ -2599,6 +2636,22 @@ export const getPollsWsUrl = (sessionId = QA_DEFAULT_SESSION_ID) => {
   }
   return appendAccessToken(url);
 };
+
+/**
+ * WebSocket URL for one poll, used to stop its music when it closes
+ * Endpoint: /polling/ws/polls/{poll_id}
+ * @param {number|string} pollId
+ * @returns {string}
+ */
+export const getPollWsUrl = (pollId) =>
+  appendAccessToken(`${BASE_URL.replace(/^http(s?):/, 'ws$1:')}/polling/ws/polls/${Number(pollId)}`);
+
+/**
+ * Full link of an MP3 from a `music_url` path such as "/uploads/music/poll-9b1c.mp3"
+ * @param {string} musicUrl
+ * @returns {string}
+ */
+export const getMusicFileUrl = (musicUrl) => `${BASE_URL}${musicUrl}`;
 
 /**
  * Active polls
@@ -3860,6 +3913,7 @@ export default {
   previewTemplate,
   createPoll,
   getAdminPolls,
+  updatePollStatus,
   deletePoll,
   votePoll,
   getActivePolls,
@@ -3869,6 +3923,8 @@ export default {
   getPollQrCodeUrl,
   downloadPollQrCode,
   getPollsWsUrl,
+  getPollWsUrl,
+  getMusicFileUrl,
   getSessionQuestions,
   getSessionQuestion,
   deleteSessionQuestion,

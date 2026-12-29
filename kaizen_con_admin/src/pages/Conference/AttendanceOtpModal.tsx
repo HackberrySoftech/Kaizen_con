@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { generateAttendanceOtp } from "../../api/ApiPath";
+import { useMusic } from "../../context/MusicContext";
 
 /** valid_seconds limits from POST /api/attendance/otp. */
 const MIN_SECONDS = 10;
@@ -19,6 +20,7 @@ interface AttendanceOtp {
   otp: string;
   created_at: string;
   expires_at: string;
+  music_url?: string | null;
 }
 
 interface AttendanceOtpModalProps {
@@ -36,7 +38,9 @@ const formatDuration = (totalSeconds: number) => {
 };
 
 export default function AttendanceOtpModal({ session, onClose }: AttendanceOtpModalProps) {
+  const { playAttendance } = useMusic();
   const [validSeconds, setValidSeconds] = useState(String(DEFAULT_SECONDS));
+  const [notify, setNotify] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [otp, setOtp] = useState<AttendanceOtp | null>(null);
@@ -63,11 +67,16 @@ export default function AttendanceOtpModal({ session, onClose }: AttendanceOtpMo
 
     setIsGenerating(true);
     try {
-      const res = await generateAttendanceOtp(session.id, seconds);
+      const res = await generateAttendanceOtp(session.id, seconds, notify);
       const result: AttendanceOtp | undefined = Array.isArray(res?.results) ? res.results[0] : res?.results;
       if (!result?.otp) throw new Error(res?.message || "The server did not return an attendance code.");
       setOtp(result);
       setCopied(false);
+      playAttendance({
+        musicUrl: result.music_url,
+        createdAt: result.created_at,
+        expiresAt: result.expires_at,
+      });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to generate attendance code.");
     } finally {
@@ -180,6 +189,16 @@ export default function AttendanceOtpModal({ session, onClose }: AttendanceOtpMo
               Between {MIN_SECONDS} seconds and 4 hours ({MAX_SECONDS} seconds).
             </p>
           </div>
+
+          <label className="flex items-center gap-2 text-gray-700 dark:text-gray-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={notify}
+              onChange={(e) => setNotify(e.target.checked)}
+              className="w-3.5 h-3.5 accent-[#AA2D7B]"
+            />
+            <span>Send a push notification to all delegates</span>
+          </label>
 
           {error && (
             <div className="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 dark:bg-rose-950/40 dark:border-rose-800 dark:text-rose-300">
