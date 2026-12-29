@@ -17,6 +17,7 @@ interface TopDelegate {
   last_attended_at: string | null;
 }
 
+
 /** API allows limit 1–500. */
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 

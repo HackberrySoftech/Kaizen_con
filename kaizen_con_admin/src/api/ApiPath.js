@@ -12,6 +12,7 @@ export const API_BASE_URL = `${BASE_URL}/api`;
 export const Baase_url = `${API_BASE_URL}/`;
 export const Base_url = `${API_BASE_URL}/`;
 
+
 // API Endpoints
 export const API_ENDPOINTS = {
   ADMIN_LOGIN: `${API_BASE_URL}/admin_login`, 
