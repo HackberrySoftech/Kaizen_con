@@ -557,34 +557,66 @@ export default function EvidenceMatrixPage() {
                 const hasLegacyValue = Boolean(value && !f.options.includes(value));
                 return (
                   <div key={f.key} className={i === FIELDS.length - 1 ? "md:col-span-2" : ""}>
-                    <label
-                      htmlFor={`evidence-field-${f.key}`}
-                      className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1"
-                    >
-                      {f.label}
-                    </label>
-                    <select
-                      id={`evidence-field-${f.key}`}
-                      value={value}
-                      onChange={(e) => setForm((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                      disabled={isFetchingRow || isSaving}
-                      className="w-full text-sm px-3 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200 outline-none focus:border-[#AA2D7B] focus:ring-1 focus:ring-[#AA2D7B] disabled:opacity-60 cursor-pointer disabled:cursor-not-allowed"
-                    >
-                      <option value="">-- Not set --</option>
-                      {f.options.map((option) => (
-                        <option key={option} value={option}>
-                          {option}
-                        </option>
-                      ))}
-                      {hasLegacyValue && (
-                        <option value={value}>{value} (current)</option>
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <span className="block text-xs font-semibold text-gray-600 dark:text-gray-300">
+                        {f.label}
+                      </span>
+                      {value && (
+                        <button
+                          type="button"
+                          onClick={() => setForm((prev) => ({ ...prev, [f.key]: "" }))}
+                          disabled={isFetchingRow || isSaving}
+                          className="text-[11px] font-medium text-gray-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          Clear
+                        </button>
                       )}
-                    </select>
+                    </div>
+                    <div role="radiogroup" aria-label={f.label} className="flex flex-wrap gap-2">
+                      {f.options.map((option) => {
+                        const checked = value === option;
+                        return (
+                          <label
+                            key={option}
+                            className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium transition-colors cursor-pointer select-none ${
+                              checked
+                                ? "border-[#AA2D7B] bg-[#AA2D7B]/10 text-[#AA2D7B] dark:text-pink-300 dark:bg-[#AA2D7B]/20 font-semibold"
+                                : "border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 hover:border-gray-300 dark:hover:border-gray-600"
+                            } ${isFetchingRow || isSaving ? "opacity-60 cursor-not-allowed" : ""}`}
+                          >
+                            <input
+                              type="radio"
+                              name={`evidence-field-${f.key}`}
+                              value={option}
+                              checked={checked}
+                              onChange={() => setForm((prev) => ({ ...prev, [f.key]: option }))}
+                              disabled={isFetchingRow || isSaving}
+                              className="w-3.5 h-3.5 accent-[#AA2D7B] cursor-pointer disabled:cursor-not-allowed"
+                            />
+                            <span>{option}</span>
+                          </label>
+                        );
+                      })}
+                      {hasLegacyValue && (
+                        <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-[#AA2D7B] bg-[#AA2D7B]/10 text-[#AA2D7B] dark:text-pink-300 dark:bg-[#AA2D7B]/20 text-xs font-semibold cursor-pointer select-none">
+                          <input
+                            type="radio"
+                            name={`evidence-field-${f.key}`}
+                            value={value}
+                            checked
+                            onChange={() => setForm((prev) => ({ ...prev, [f.key]: value }))}
+                            disabled={isFetchingRow || isSaving}
+                            className="w-3.5 h-3.5 accent-[#AA2D7B] cursor-pointer"
+                          />
+                          <span>{value} (current)</span>
+                        </label>
+                      )}
+                    </div>
                   </div>
                 );
               })}
             </div>
-            <p className="text-[11px] text-gray-400">Select &ldquo;-- Not set --&rdquo; to clear a field.</p>
+            <p className="text-[11px] text-gray-400">Use &ldquo;Clear&rdquo; on a field to leave it empty.</p>
 
             <div className="flex items-center justify-end gap-3 pt-1">
               <button
