@@ -9,7 +9,7 @@ interface ProtectedRouteProps {
 
 /**
  * Route guard for protected admin pages.
- * Enforces authentication and the 2-hour session timeout rule.
+ * Requires a saved login; it is not ended by time or token expiry.
  * If user is not authenticated or session expired, redirects to /signin.
  */
 export default function ProtectedRoute({ children }: ProtectedRouteProps) {

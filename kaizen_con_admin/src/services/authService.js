@@ -1,7 +1,7 @@
 /**
  * AUTHENTICATION SERVICE
  * Integrates Login UI with Kaizen Con Admin Login API (ApiPath.js)
- * Enforces a 2-hour session expiration rule for admin security.
+ * The session lasts until the admin signs out or closes the tab (see sessionManager.js).
  */
 
 import { adminLogin as callAdminLoginApi, extractAccessToken } from '../api/ApiPath';
@@ -13,31 +13,21 @@ import {
   getAdminProfile as checkAdminProfile,
   getSavedAdminId as checkSavedAdminId,
   isSessionExpired as checkSessionExpired,
-  getSessionRemainingTime as checkSessionRemainingTime,
-  SESSION_DURATION_MS
+  LOGOUT_CHANNEL
 } from './sessionManager';
 
 // Re-export session management utilities and constants
 export {
-  SESSION_DURATION_MS,
   saveAuthSession,
   clearAuthSession
 };
 
 /**
- * Checks if session has passed the 2-hour timeout limit.
+ * Checks if a login is saved without a usable JWT.
  * @returns {boolean}
  */
 export function isSessionExpired() {
   return checkSessionExpired();
-}
-
-/**
- * Gets remaining time before session expires in milliseconds.
- * @returns {number}
- */
-export function getSessionRemainingTime() {
-  return checkSessionRemainingTime();
 }
 
 /**
@@ -76,7 +66,7 @@ export async function validateAdminCredential(emailOrUsername, password) {
       access_token: token,
     };
 
-    // Save session with 2-hour timestamp
+    // Save the session for this tab
     saveAuthSession({
       token,
       user: adminUser,
@@ -109,14 +99,19 @@ export async function loginUser(email, password) {
 }
 
 /**
- * Logs out user and clears local session.
+ * Logs out user in this tab and in any other open admin tab.
  */
 export function logoutUser() {
   clearAuthSession();
+  if (typeof BroadcastChannel !== 'undefined') {
+    const channel = new BroadcastChannel(LOGOUT_CHANNEL);
+    channel.postMessage('logout');
+    channel.close();
+  }
 }
 
 /**
- * Checks if admin has an active authenticated session within the 2-hour lifetime.
+ * Checks if admin has an active authenticated session.
  * @returns {boolean} True if authenticated and session is fresh, false otherwise.
  */
 export function isAuthenticated() {
@@ -124,7 +119,7 @@ export function isAuthenticated() {
 }
 
 /**
- * Gets currently logged in user session from localStorage if available.
+ * Gets currently logged in user session from sessionStorage if available.
  */
 export function getSavedUserSession() {
   return checkSavedUserSession();
@@ -138,7 +133,7 @@ export function getAdminProfile() {
 }
 
 /**
- * Gets currently logged in admin ID from localStorage.
+ * Gets currently logged in admin ID from sessionStorage.
  */
 export function getSavedAdminId() {
   return checkSavedAdminId();
@@ -150,11 +145,9 @@ export default {
   logoutUser,
   isAuthenticated,
   isSessionExpired,
-  getSessionRemainingTime,
   getSavedUserSession,
   getAdminProfile,
   getSavedAdminId,
   saveAuthSession,
-  clearAuthSession,
-  SESSION_DURATION_MS
+  clearAuthSession
 };

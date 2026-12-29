@@ -71,7 +71,7 @@ export const REPORTS_CONTEXT: ModerationContext = "qa";
  */
 const getBearerToken = (): string | null => {
   try {
-    const token = localStorage.getItem(STORAGE_TOKEN_KEY);
+    const token = sessionStorage.getItem(STORAGE_TOKEN_KEY);
     if (!token || token.startsWith("kaizen_auth_")) return null;
     return token;
   } catch {

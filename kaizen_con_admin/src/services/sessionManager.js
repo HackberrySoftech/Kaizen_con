@@ -1,18 +1,28 @@
 /**
  * SESSION MANAGEMENT SERVICE
- * Manages admin session lifecycle with a strict 2-hour timeout.
+ * The login is kept in sessionStorage: it survives a page refresh and ends when the admin
+ * signs out or closes the tab. It never ends on its own, even if
+ * the JWT expires (the APIs then return 401 until the admin signs in again).
  */
 
 export const STORAGE_TOKEN_KEY = 'ignito_auth_token';
 export const STORAGE_USER_KEY = 'ignito_auth_user';
 export const STORAGE_ADMIN_ID_KEY = 'ignito_admin_id';
-export const STORAGE_LOGIN_TIME_KEY = 'ignito_session_login_time';
 
-// 2 Hours in milliseconds = 2 * 60 * 60 * 1000 = 7,200,000 ms
-export const SESSION_DURATION_MS = 2 * 60 * 60 * 1000;
+/** Tells the other open admin tabs that the admin signed out. */
+export const LOGOUT_CHANNEL = 'ignito_logout';
+
+// Earlier versions kept the login in localStorage, which survives closing the tab. Remove leftovers.
+try {
+  [STORAGE_TOKEN_KEY, STORAGE_USER_KEY, STORAGE_ADMIN_ID_KEY, 'ignito_session_login_time'].forEach((key) =>
+    localStorage.removeItem(key)
+  );
+} catch {
+  // Storage is unavailable: nothing to clean up
+}
 
 /**
- * Saves authenticated session credentials and records the login timestamp.
+ * Saves authenticated session credentials for this tab.
  * 
  * @param {object} params
  * @param {string} [params.token] - JWT / Auth Bearer token
@@ -22,16 +32,14 @@ export const SESSION_DURATION_MS = 2 * 60 * 60 * 1000;
 export function saveAuthSession({ token, user, adminId } = {}) {
   try {
     if (token) {
-      localStorage.setItem(STORAGE_TOKEN_KEY, token);
+      sessionStorage.setItem(STORAGE_TOKEN_KEY, token);
     }
     if (user) {
-      localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(user));
+      sessionStorage.setItem(STORAGE_USER_KEY, JSON.stringify(user));
     }
     if (adminId !== undefined && adminId !== null) {
-      localStorage.setItem(STORAGE_ADMIN_ID_KEY, String(adminId));
+      sessionStorage.setItem(STORAGE_ADMIN_ID_KEY, String(adminId));
     }
-    // Record login timestamp
-    localStorage.setItem(STORAGE_LOGIN_TIME_KEY, String(Date.now()));
 
     // Notify listeners in the current tab
     if (typeof window !== 'undefined') {
@@ -43,14 +51,13 @@ export function saveAuthSession({ token, user, adminId } = {}) {
 }
 
 /**
- * Clears all authenticated session data from local storage.
+ * Clears all authenticated session data from session storage.
  */
 export function clearAuthSession() {
   try {
-    localStorage.removeItem(STORAGE_TOKEN_KEY);
-    localStorage.removeItem(STORAGE_USER_KEY);
-    localStorage.removeItem(STORAGE_ADMIN_ID_KEY);
-    localStorage.removeItem(STORAGE_LOGIN_TIME_KEY);
+    sessionStorage.removeItem(STORAGE_TOKEN_KEY);
+    sessionStorage.removeItem(STORAGE_USER_KEY);
+    sessionStorage.removeItem(STORAGE_ADMIN_ID_KEY);
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('ignito_session_change'));
@@ -61,90 +68,31 @@ export function clearAuthSession() {
 }
 
 /**
- * Retrieves the timestamp (in ms) when the current admin session was initiated.
- * @returns {number|null}
- */
-export function getSessionLoginTime() {
-  try {
-    const raw = localStorage.getItem(STORAGE_LOGIN_TIME_KEY);
-    if (!raw) return null;
-    const time = Number(raw);
-    return isNaN(time) ? null : time;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Returns the remaining session duration in milliseconds.
- * Returns 0 if expired or not logged in.
- * @returns {number}
- */
-export function getSessionRemainingTime() {
-  try {
-    const loginTime = getSessionLoginTime();
-    if (!loginTime) return 0;
-
-    const elapsed = Date.now() - loginTime;
-    const remaining = SESSION_DURATION_MS - elapsed;
-    return remaining > 0 ? remaining : 0;
-  } catch {
-    return 0;
-  }
-}
-
-/**
  * True when `token` is a JWT (not the legacy `kaizen_auth_<timestamp>` placeholder)
- * whose `exp` claim, if present, is still in the future.
+ * Its `exp` claim is deliberately not checked, so the session never ends on its own.
  * @param {string|null} token
  * @returns {boolean}
  */
 export function isUsableAccessToken(token) {
   if (typeof token !== 'string') return false;
-  const parts = token.trim().split('.');
-  if (parts.length !== 3 || token.startsWith('kaizen_auth_')) return false;
-  try {
-    const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const payload = JSON.parse(atob(b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), '=')));
-    if (typeof payload?.exp === 'number') {
-      // 30s margin so a request is not sent with a token that expires in flight.
-      return payload.exp * 1000 > Date.now() + 30000;
-    }
-    return true;
-  } catch {
-    return false;
-  }
+  return token.trim().split('.').length === 3 && !token.startsWith('kaizen_auth_');
 }
 
 /**
- * Determines whether the current 2-hour session has expired.
+ * True when a login is saved but it holds no usable JWT (e.g. a legacy placeholder).
  * @returns {boolean}
  */
 export function isSessionExpired() {
   try {
-    const token = localStorage.getItem(STORAGE_TOKEN_KEY);
-    const user = localStorage.getItem(STORAGE_USER_KEY);
+    const token = sessionStorage.getItem(STORAGE_TOKEN_KEY);
+    const user = sessionStorage.getItem(STORAGE_USER_KEY);
 
     // If there is no active token or user, session isn't expired; it simply doesn't exist
     if (!token && !user) {
       return false;
     }
 
-    // The Q&A / polling APIs and sockets reject requests without a valid JWT, so a
-    // session holding a placeholder or an expired token is treated as expired.
-    if (!isUsableAccessToken(token)) {
-      return true;
-    }
-
-    const loginTime = getSessionLoginTime();
-    // If credentials exist but there is no login timestamp (e.g., legacy session),
-    // treat it as expired so the admin logs in afresh under the 2-hour policy.
-    if (!loginTime) {
-      return true;
-    }
-
-    const elapsed = Date.now() - loginTime;
-    return elapsed >= SESSION_DURATION_MS;
+    return !isUsableAccessToken(token);
   } catch {
     return false;
   }
@@ -157,8 +105,8 @@ export function isSessionExpired() {
  */
 export function isAuthenticated() {
   try {
-    const token = localStorage.getItem(STORAGE_TOKEN_KEY);
-    const user = localStorage.getItem(STORAGE_USER_KEY);
+    const token = sessionStorage.getItem(STORAGE_TOKEN_KEY);
+    const user = sessionStorage.getItem(STORAGE_USER_KEY);
 
     if (!token && !user) {
       return false;
@@ -176,7 +124,7 @@ export function isAuthenticated() {
 }
 
 /**
- * Gets currently logged in user session from localStorage if available.
+ * Gets currently logged in user session from sessionStorage if available.
  */
 export function getSavedUserSession() {
   try {
@@ -184,7 +132,7 @@ export function getSavedUserSession() {
       clearAuthSession();
       return null;
     }
-    const raw = localStorage.getItem(STORAGE_USER_KEY);
+    const raw = sessionStorage.getItem(STORAGE_USER_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -214,7 +162,7 @@ export function getAdminProfile() {
 }
 
 /**
- * Gets currently logged in admin ID from localStorage.
+ * Gets currently logged in admin ID from sessionStorage.
  */
 export function getSavedAdminId() {
   try {
@@ -222,7 +170,7 @@ export function getSavedAdminId() {
       clearAuthSession();
       return 1;
     }
-    const adminId = localStorage.getItem(STORAGE_ADMIN_ID_KEY);
+    const adminId = sessionStorage.getItem(STORAGE_ADMIN_ID_KEY);
     return adminId ? Number(adminId) : 1;
   } catch {
     return 1;
@@ -232,12 +180,9 @@ export function getSavedAdminId() {
 export default {
   saveAuthSession,
   clearAuthSession,
-  getSessionLoginTime,
-  getSessionRemainingTime,
   isSessionExpired,
   isAuthenticated,
   getSavedUserSession,
   getAdminProfile,
-  getSavedAdminId,
-  SESSION_DURATION_MS
+  getSavedAdminId
 };

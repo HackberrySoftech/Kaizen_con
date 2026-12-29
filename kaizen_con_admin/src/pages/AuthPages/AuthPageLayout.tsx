@@ -25,7 +25,7 @@ export function LoginForm() {
   const location = useLocation();
   const destination = (location.state as any)?.from?.pathname || "/";
 
-  // Check if redirected because of 2-hour session timeout
+  // Check if redirected because the login token expired
   const searchParams = new URLSearchParams(location.search);
   const isSessionExpired =
     searchParams.get("expired") === "true" ||
@@ -37,7 +37,6 @@ export function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
 
   // Status State
   const [isLoading, setIsLoading] = useState(false);
@@ -98,7 +97,7 @@ export function LoginForm() {
         access_token: token,
       };
 
-      // Persist authenticated session with 2-hour timeout timestamp
+      // Persist authenticated session for this tab
       saveAuthSession({
         token,
         user: adminUser,
@@ -256,19 +255,6 @@ export function LoginForm() {
               )}
             </button>
           </div>
-        </div>
-
-        {/* Remember Me */}
-        <div className="flex items-center justify-between text-xs">
-          <label className="flex items-center gap-2 cursor-pointer text-gray-600 select-none">
-            <input
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-              className="size-3.5 rounded border-gray-300 text-[#AA2D7B] focus:ring-[#AA2D7B]"
-            />
-            <span>Remember for 2 hours</span>
-          </label>
         </div>
 
         {/* Submit Button */}

@@ -358,7 +358,8 @@ const AppSidebar: React.FC = () => {
                         <Link
                           to={item.path}
                           target={item.target}
-                          rel={item.target === "_blank" ? "noopener noreferrer" : undefined}
+                          // "opener" copies this tab's login (sessionStorage) to the new tab
+                          rel={item.target === "_blank" ? "opener" : undefined}
                           onClick={() => isMobileOpen && toggleMobileSidebar()}
                           className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
                             active

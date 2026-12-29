@@ -40,12 +40,12 @@ export const setModerationAdminKey = (key: string | null): void => {
 
 export const clearModerationAdminKey = (): void => setModerationAdminKey(null);
 
-// Drop the key whenever the admin session ends (logout or 2-hour timeout both call
+// Drop the key whenever the admin session ends (logout calls
 // clearAuthSession(), which dispatches this event after removing the token).
 if (typeof window !== "undefined") {
   window.addEventListener("ignito_session_change", () => {
     try {
-      if (!localStorage.getItem(STORAGE_TOKEN_KEY)) clearModerationAdminKey();
+      if (!sessionStorage.getItem(STORAGE_TOKEN_KEY)) clearModerationAdminKey();
     } catch {
       clearModerationAdminKey();
     }

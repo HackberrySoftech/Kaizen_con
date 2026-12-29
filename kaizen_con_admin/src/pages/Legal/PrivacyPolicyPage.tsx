@@ -153,25 +153,25 @@ export default function PrivacyPolicyPage() {
     },
     {
       id: "session-security",
-      title: "7. Session Security & 2-Hour Auto-Timeout Policy",
+      title: "7. Session Security & Sign-Out Policy",
       category: "Security",
-      summary: "Session duration limits, token invalidation, and inactive workstation protection.",
+      summary: "How admin sessions end, and protecting unattended workstations.",
       content: (
         <div className="space-y-3 text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
           <p>
-            To protect sensitive conference databases against unauthorized access at shared kiosks or unattended organizer laptops, the admin portal enforces:
+            To protect sensitive conference databases against unauthorized access at shared kiosks or unattended organizer laptops, admin sessions work as follows:
           </p>
           <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs space-y-1.5">
             <div className="font-bold flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-              Automated 2-Hour Session Expiry
+              Session Ends on Sign Out or Tab Close
             </div>
             <p>
-              Administrative sessions expire automatically after 2 hours of issuance. Stored tokens are invalidated, and users are safely redirected to the sign-in portal with session expiration notices.
+              Administrative sessions stay active until the administrator signs out or closes the browser tab. There is no automatic timeout for inactivity. Sign-in details are kept only for that browser tab and are removed from it on sign out.
             </p>
           </div>
           <p className="text-xs text-gray-600 dark:text-gray-400">
-            Administrators are reminded to manually click <strong>Sign Out</strong> whenever stepping away from administrative terminals.
+            Because sessions do not time out, administrators must click <strong>Sign Out</strong> whenever stepping away from administrative terminals.
           </p>
         </div>
       ),

@@ -1,5 +1,3 @@
-import { clearAuthSession } from "../services/sessionManager";
-
 // Base API Configuration
 // export const BASE_URL = 'https://34g3qd2p-8000.inc1.devtunnels.ms';
 // export const BASE_URL = 'http://192.168.29.201:8000';
@@ -86,10 +84,10 @@ export const extractAccessToken = (data) => {
 /** JWT saved from /api/admin_login `access_token`. Synthetic session placeholders are ignored. */
 export const getAccessToken = () => {
   try {
-    if (typeof localStorage === 'undefined') return '';
-    const token = localStorage.getItem(AUTH_TOKEN_KEY) || '';
+    if (typeof sessionStorage === 'undefined') return '';
+    const token = sessionStorage.getItem(AUTH_TOKEN_KEY) || '';
     if (isRealJwt(token)) return token.trim();
-    const rawUser = localStorage.getItem('ignito_auth_user');
+    const rawUser = sessionStorage.getItem('ignito_auth_user');
     if (!rawUser) return '';
     const user = JSON.parse(rawUser);
     const nested = user?.access_token || user?.accessToken || user?.token || '';
@@ -125,22 +123,6 @@ const appendAccessToken = (url) => {
     return `${url}${joiner}token=${encodeURIComponent(token)}`;
   }
 };
-
-/**
- * A 401 from a JWT-protected endpoint means the saved access token is missing,
- * expired or revoked. Clear the session and send the admin back to sign in so a
- * fresh token is issued by /api/admin_login.
- */
-const handleUnauthorized = (response) => {
-  if (response?.status !== 401) return;
-  clearAuthSession();
-  if (typeof window === 'undefined') return;
-  const base = (import.meta.env?.BASE_URL || '/').replace(/\/$/, '');
-  if (!window.location.pathname.startsWith(`${base}/signin`)) {
-    window.location.assign(`${base}/signin?expired=true`);
-  }
-};
-
 
 /**
  * Admin Login API
@@ -2447,7 +2429,7 @@ export const createPoll = async (pollData) => {
 /**
  * Get Admin Polls API
  * Endpoint: GET http://192.168.29.201:8000/polling/api/admin/polls
- * Header: x-admin-api-key
+ * Headers: x-admin-api-key, Authorization: Bearer <access_token>
  * Returns: Array of { id, question, options: [{ id, text, votes }], is_active, poll_url, qr_code_url }
  */
 export const getAdminPolls = async () => {
@@ -2456,9 +2438,9 @@ export const getAdminPolls = async () => {
       (typeof import.meta !== 'undefined' && import.meta.env && (import.meta.env.VITE_POLL_KEY || import.meta.env.POLL_KEY)) ||
       '5IZNL1TLAMwzGOeHZudBXjsFkkWU5yuY3_VzJxeBXu1rv6EWWFLelJeujiIxKvEY';
 
-    const headers = {
+    const headers = bearerHeaders({
       'accept': 'application/json',
-    };
+    });
     if (adminApiKey) {
       headers['x-admin-api-key'] = adminApiKey;
     }
@@ -2601,7 +2583,6 @@ export const votePoll = async (pollId, optionId, delegateId = null) => {
     });
 
     if (!response.ok) {
-      handleUnauthorized(response);
       let errorMessage = `Failed to submit vote: ${response.status}`;
       try {
         const errorData = await response.json();
@@ -2671,7 +2652,6 @@ export const getActivePolls = async () => {
     const data = await response.json().catch(() => null);
 
     if (!response.ok) {
-      handleUnauthorized(response);
       let errorMessage = `Failed to fetch active polls: ${response.status}`;
       if (data) {
         if (typeof data.detail === 'string') errorMessage = data.detail;
@@ -2738,7 +2718,6 @@ export const getPollById = async (pollId) => {
     }
 
     if (!response.ok) {
-      handleUnauthorized(response);
       let errorMessage = `Failed to get live poll: ${response.status} ${response.statusText}`;
       try {
         const errorData = await response.json();
@@ -2786,7 +2765,6 @@ export const getPollSwing = async (pollId) => {
     const data = await response.json().catch(() => null);
 
     if (!response.ok) {
-      handleUnauthorized(response);
       let errorMessage = `Failed to fetch poll swing: ${response.status}`;
       if (typeof data?.detail === 'string') errorMessage = data.detail;
       else if (Array.isArray(data?.detail)) {
@@ -2891,7 +2869,6 @@ export const getSessionQuestions = async (sessionId) => {
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    handleUnauthorized(response);
     const errorMsg = data?.detail || data?.message || `Failed to load questions: ${response.status}`;
     throw new Error(typeof errorMsg === 'string' ? errorMsg : JSON.stringify(errorMsg));
   }
@@ -2912,7 +2889,6 @@ export const getSessionQuestion = async (sessionId, questionId) => {
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    handleUnauthorized(response);
     const errorMsg = data?.detail || data?.message || `Failed to load question: ${response.status}`;
     throw new Error(typeof errorMsg === 'string' ? errorMsg : JSON.stringify(errorMsg));
   }
@@ -2934,7 +2910,6 @@ export const deleteSessionQuestion = async (sessionId, questionId) => {
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    handleUnauthorized(response);
     const errorMsg = data?.detail || data?.message || `Failed to delete question: ${response.status}`;
     throw new Error(typeof errorMsg === 'string' ? errorMsg : JSON.stringify(errorMsg));
   }
@@ -2953,7 +2928,6 @@ export const approveQuestionApi = async (sessionId, questionId) => {
   });
   if (!response.ok) {
     const data = await response.json().catch(() => null);
-    handleUnauthorized(response);
     const errorMsg = data?.detail || data?.message || `Failed to approve question: ${response.status}`;
     throw new Error(typeof errorMsg === 'string' ? errorMsg : JSON.stringify(errorMsg));
   }
@@ -2972,7 +2946,6 @@ export const rejectQuestionApi = async (sessionId, questionId) => {
   });
   if (!response.ok) {
     const data = await response.json().catch(() => null);
-    handleUnauthorized(response);
     const errorMsg = data?.detail || data?.message || `Failed to reject question: ${response.status}`;
     throw new Error(typeof errorMsg === 'string' ? errorMsg : JSON.stringify(errorMsg));
   }
@@ -3001,7 +2974,6 @@ export const answerQuestionApi = async (sessionId, questionId, answer) => {
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    handleUnauthorized(response);
     const errorMsg = data?.detail || data?.message || `Failed to save answer: ${response.status}`;
     throw new Error(typeof errorMsg === 'string' ? errorMsg : JSON.stringify(errorMsg));
   }
@@ -3030,7 +3002,6 @@ export const formatAnswerApi = async (sessionId, questionId, answerText) => {
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    handleUnauthorized(response);
     const errorMsg = data?.detail || data?.message || `Failed to format answer: ${response.status}`;
     throw new Error(typeof errorMsg === 'string' ? errorMsg : JSON.stringify(errorMsg));
   }
@@ -3274,7 +3245,7 @@ export const uploadBrochure = async (file, onProgress) => {
       xhr.open("POST", API_ENDPOINTS.BROCHURE_UPLOAD);
       xhr.setRequestHeader("Accept", "application/json");
 
-      const token = localStorage.getItem("ignito_auth_token");
+      const token = sessionStorage.getItem("ignito_auth_token");
       if (token) {
         xhr.setRequestHeader("Authorization", "Bearer " + token);
       }
@@ -3332,7 +3303,7 @@ export const uploadBrochure = async (file, onProgress) => {
   }
 
   const headers = { Accept: "application/json" };
-  const token = localStorage.getItem("ignito_auth_token");
+  const token = sessionStorage.getItem("ignito_auth_token");
   if (token) {
     headers["Authorization"] = "Bearer " + token;
   }
@@ -3380,7 +3351,7 @@ export const uploadBrochure = async (file, onProgress) => {
  */
 export const downloadBrochure = async () => {
   const headers = {};
-  const token = localStorage.getItem("ignito_auth_token");
+  const token = sessionStorage.getItem("ignito_auth_token");
   if (token) {
     headers["Authorization"] = "Bearer " + token;
   }
@@ -3425,7 +3396,7 @@ export const downloadBrochure = async () => {
  */
 export const deleteBrochure = async () => {
   const headers = { Accept: "application/json" };
-  const token = localStorage.getItem("ignito_auth_token");
+  const token = sessionStorage.getItem("ignito_auth_token");
   if (token) {
     headers["Authorization"] = "Bearer " + token;
   }
@@ -3457,7 +3428,7 @@ export const deleteBrochure = async () => {
 export const syncKnowledgeDb = async () => {
   try {
     const headers = { Accept: 'application/json' };
-    const token = localStorage.getItem('ignito_auth_token');
+    const token = sessionStorage.getItem('ignito_auth_token');
     if (token) {
       headers['Authorization'] = 'Bearer ' + token;
     }
@@ -3490,7 +3461,7 @@ export const syncKnowledgeDb = async () => {
 export const getKnowledgeDocuments = async () => {
   try {
     const headers = { Accept: 'application/json' };
-    const token = localStorage.getItem('ignito_auth_token');
+    const token = sessionStorage.getItem('ignito_auth_token');
     if (token) {
       headers['Authorization'] = 'Bearer ' + token;
     }
@@ -3530,7 +3501,7 @@ export const uploadKnowledgeDocument = async (file) => {
     }
 
     const headers = { Accept: 'application/json' };
-    const token = localStorage.getItem('ignito_auth_token');
+    const token = sessionStorage.getItem('ignito_auth_token');
     if (token) {
       headers['Authorization'] = 'Bearer ' + token;
     }
@@ -3568,7 +3539,7 @@ export const uploadKnowledgeDocument = async (file) => {
 export const deleteKnowledgeDocument = async (documentId) => {
   try {
     const headers = { Accept: 'application/json' };
-    const token = localStorage.getItem('ignito_auth_token');
+    const token = sessionStorage.getItem('ignito_auth_token');
     if (token) {
       headers['Authorization'] = 'Bearer ' + token;
     }
@@ -3612,7 +3583,6 @@ const knowledgeRequest = async (url, options, fallbackMsg) => {
   const response = await fetch(url, options);
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    handleUnauthorized(response);
     const error = new Error(knowledgeErrorMessage(data, `${fallbackMsg} (status ${response.status})`));
     error.status = response.status;
     error.data = data;
@@ -3809,7 +3779,6 @@ export const generateClinicalSummary = async ({
 
     if (!response.ok) {
       const data = await response.json().catch(() => null);
-      handleUnauthorized(response);
       let errMsg = data?.detail || data?.error_message || data?.message;
       if (Array.isArray(errMsg)) {
         errMsg = errMsg.map((e) => e?.msg || JSON.stringify(e)).join("; ");
@@ -3860,7 +3829,6 @@ export const transcribeClinicalAudio = async (audioFile, filename = 'answer-audi
 
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    handleUnauthorized(response);
     const errMsg =
       data?.detail ||
       data?.error_message ||
