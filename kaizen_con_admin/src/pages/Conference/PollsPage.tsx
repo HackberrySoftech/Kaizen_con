@@ -2126,32 +2126,7 @@ export default function PollsPage() {
               })}
             </div>
 
-            {/* Live QR Code & Link if returned by API */}
-            {presenterPoll.qr_code_url && (
-              <div className="mt-6 flex flex-col sm:flex-row items-center gap-4 p-4.5 rounded-2xl bg-white border border-[#EADDE7] shadow-xs">
-                <img
-                  src={presenterPoll.qr_code_url}
-                  alt="Poll QR Code"
-                  className="w-24 h-24 rounded-xl bg-white p-2 border border-gray-200 shadow-2xs object-contain shrink-0"
-                />
-                <div>
-                  <h4 className="text-sm font-bold text-[#55355E]">Scan to Vote on your Device</h4>
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    Open your camera and scan the QR code to submit your response in real-time.
-                  </p>
-                  {presenterPoll.poll_url && (
-                    <a
-                      href={presenterPoll.poll_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-xs text-[#AA2D7B] hover:text-[#8D2566] hover:underline mt-1.5 block truncate max-w-md font-mono font-semibold"
-                    >
-                      {presenterPoll.poll_url}
-                    </a>
-                  )}
-                </div>
-              </div>
-            )}
+           
 
             {/* Quick Test Vote in Presenter */}
             <div className="mt-8 pt-6 border-t border-[#EADDE7] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-500">

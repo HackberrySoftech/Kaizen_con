@@ -1332,8 +1332,8 @@ export default function QAPage() {
           </div>
 
           {/* Active Questions Stream on Stage */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-7 flex-1">
-            {/* Approved Questions (Left Column) */}
+          <div className="mt-7 flex-1">
+            {/* Approved Questions (two per row) */}
             <div className="space-y-4">
               <div className="flex items-center justify-between pb-1">
                 <span
@@ -1358,12 +1358,13 @@ export default function QAPage() {
                 </span>
               </div>
 
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {questions
                 .filter((q) => q.status === "approved")
                 .map((q) => (
                   <div
                     key={q.id}
-                    className="p-6 rounded-2xl border transition-all"
+                    className="flex flex-col p-6 rounded-2xl border transition-all"
                     style={{
                       backgroundColor: "#FFFFFF",
                       borderColor: "#EADDE7",
@@ -1436,7 +1437,7 @@ export default function QAPage() {
                     )}
 
                     <div
-                      className="flex items-center justify-between text-xs font-semibold pt-3 border-t"
+                      className="flex items-center justify-between text-xs font-semibold mt-auto pt-3 border-t"
                       style={{
                         borderColor: "#F5EEF4",
                         color: "#7B6282",
@@ -1455,6 +1456,7 @@ export default function QAPage() {
                     </div>
                   </div>
                 ))}
+              </div>
 
               {questions.filter((q) => q.status === "approved").length === 0 && (
                 <div
@@ -1476,8 +1478,8 @@ export default function QAPage() {
               )}
             </div>
 
-            {/* Pending Questions in Moderator Queue (Right Column) */}
-            <div className="space-y-4">
+          
+            {/* <div className="space-y-4">
               <div className="flex items-center justify-between pb-1">
                 <span
                   className="text-xs font-extrabold uppercase tracking-wider"
@@ -1577,7 +1579,7 @@ export default function QAPage() {
                   </p>
                 </div>
               )}
-            </div>
+            </div> */}
           </div>
         </div>
       )}
