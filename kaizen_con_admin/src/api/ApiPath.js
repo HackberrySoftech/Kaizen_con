@@ -3821,7 +3821,7 @@ export const generateClinicalSummary = async ({
  * @param {{ scheduleId: number | string, document: File, notify?: boolean }} params
  * @returns {Promise<any>} { code, message, results: [schedule] }
  */
-export const publishClinicalSummary = async ({ scheduleId, document, notify = true }) => {
+export const publishClinicalSummary = async ({ scheduleId, document, notify = false }) => {
   const formData = new FormData();
   formData.append('schedule_id', String(Number(scheduleId)));
   formData.append('document', document, document.name);

@@ -33,7 +33,7 @@ export default function SessionReportModal({ report, onChange, onClose }: Sessio
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [hasNewEdits, setHasNewEdits] = useState(false);
-  const [notify, setNotify] = useState(true);
+  const [notify, setNotify] = useState(false);
   const [busy, setBusy] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
 

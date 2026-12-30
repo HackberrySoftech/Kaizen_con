@@ -169,7 +169,7 @@ export default function PollsPage() {
         const mapped: PollItem[] = remotePolls.map((p: any) => ({
           id: String(p.id),
           question: p.question,
-          sessionTitle: p.session_title || `Live Session #${p.id}`,
+          sessionTitle: p.session_title || "",
           speakerName: p.speaker_name,
           type: "single",
           status: getPollStatus(p),
@@ -462,12 +462,24 @@ export default function PollsPage() {
       (p) => p.pollStage === "after" && p.question.trim() === currentPoll.question.trim()
     );
 
+  // Session name of a poll. The polls API only sends schedule_id, so the title comes from the schedules list.
+  const getSessionName = useCallback(
+    (poll: PollItem): string => {
+      if (poll.sessionTitle) return poll.sessionTitle;
+      if (!poll.scheduleId) return "No session linked";
+      const schedule = schedules.find((s) => s.id === Number(poll.scheduleId));
+      if (schedule) return schedule.title;
+      return isLoadingSchedules ? "Loading session..." : "Session name unavailable";
+    },
+    [schedules, isLoadingSchedules]
+  );
+
   // Filtered Polls
   const filteredPolls = useMemo(() => {
     return polls.filter((poll) => {
       const matchSearch =
         poll.question.toLowerCase().includes(search.toLowerCase()) ||
-        poll.sessionTitle.toLowerCase().includes(search.toLowerCase()) ||
+        getSessionName(poll).toLowerCase().includes(search.toLowerCase()) ||
         (poll.speakerName && poll.speakerName.toLowerCase().includes(search.toLowerCase())) ||
         poll.options.some((opt) => opt.text.toLowerCase().includes(search.toLowerCase()));
 
@@ -483,10 +495,10 @@ export default function PollsPage() {
 
       return matchSearch && matchStatus && matchCategory;
     });
-  }, [polls, search, statusFilter, categoryFilter]);
+  }, [polls, search, statusFilter, categoryFilter, getSessionName]);
 
-  // Load all sessions for the schedule dropdown -> GET /api/schedules
-  const loadSchedules = async () => {
+  // Load all sessions for the poll session names and the schedule dropdown -> GET /api/schedules
+  const loadSchedules = useCallback(async () => {
     setIsLoadingSchedules(true);
     setSchedulesError(null);
     try {
@@ -508,7 +520,11 @@ export default function PollsPage() {
     } finally {
       setIsLoadingSchedules(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    loadSchedules();
+  }, [loadSchedules]);
 
   // Open Add Modal
   const handleOpenAddModal = () => {
@@ -1040,7 +1056,7 @@ export default function PollsPage() {
                   </span>
                 )}
                 <span className="text-xs text-gray-500 dark:text-gray-400 font-mono">
-                  ID #{currentPoll.id} • {currentPoll.sessionTitle}
+                  ID #{currentPoll.id} • {getSessionName(currentPoll)}
                 </span>
               </div>
 
@@ -1360,7 +1376,7 @@ export default function PollsPage() {
                       <svg className="w-3.5 h-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                       </svg>
-                      {poll.sessionTitle}
+                      {getSessionName(poll)}
                     </span>
                     {poll.speakerName && (
                       <span className="flex items-center gap-1">
@@ -1833,7 +1849,7 @@ export default function PollsPage() {
                     </span>
                   </div>
                   <p className="text-[11px] text-gray-500 dark:text-gray-400 font-mono">
-                    ID #{liveResultsPoll.id} • {liveResultsPoll.sessionTitle}
+                    ID #{liveResultsPoll.id} • {getSessionName(liveResultsPoll)}
                   </p>
                 </div>
               </div>
@@ -2069,7 +2085,7 @@ export default function PollsPage() {
                 </span>
               )}
               <span className="text-xs font-mono text-[#7B6282] hidden sm:inline font-semibold">
-                {presenterPoll.sessionTitle}
+                {getSessionName(presenterPoll)}
               </span>
             </div>
             <div className="flex items-center gap-3 sm:gap-4">
@@ -2215,7 +2231,7 @@ export default function PollsPage() {
 
             <div className="p-5 overflow-y-auto flex-1 min-h-0 space-y-3">
               <p className="text-[11px] font-semibold text-[#AA2D7B] uppercase tracking-wider">
-                {votingPoll.sessionTitle}
+                {getSessionName(votingPoll)}
               </p>
               <h4 className="text-sm font-bold text-gray-900 dark:text-white leading-snug">
                 {votingPoll.question}
