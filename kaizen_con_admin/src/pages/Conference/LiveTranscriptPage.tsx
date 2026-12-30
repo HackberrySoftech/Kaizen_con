@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { Link } from "react-router";
+import Swal from "sweetalert2";
 import PageMeta from "../../components/common/PageMeta";
 import { useToast } from "../../context/ToastContext";
 import logoUrl from "../../assets/images/logokaizecon.png";
@@ -16,6 +17,8 @@ import {
   getLanguage,
 } from "../../services/elevenlabsLanguages";
 import { generateClinicalSummary, getSchedules } from "../../api/ApiPath";
+import { DOCX_MIME, downloadFile } from "../../utils/docxEditor";
+import SessionReportModal, { type SessionReport } from "./SessionReportModal";
 import {
   MicrophoneIcon,
   WaveformIcon,
@@ -123,7 +126,7 @@ export default function LiveTranscriptPage() {
   const [audioCurrentTime, setAudioCurrentTime] = useState<number>(0);
   const [audioDuration, setAudioDuration] = useState<number>(0);
 
-  // Clinical Summary / Session Report PDF API State
+  // Clinical Summary / Session Report (DOCX) API State
   const [schedules, setSchedules] = useState<ScheduleOption[]>([]);
   const [isLoadingSchedules, setIsLoadingSchedules] = useState<boolean>(true);
   const [schedulesError, setSchedulesError] = useState<string | null>(null);
@@ -131,9 +134,7 @@ export default function LiveTranscriptPage() {
   const [reportDocumentFile, setReportDocumentFile] = useState<File | null>(null);
   const [reportAudioFile, setReportAudioFile] = useState<File | null>(null);
   const [isGeneratingSummary, setIsGeneratingSummary] = useState<boolean>(false);
-  const [reportPdfUrl, setReportPdfUrl] = useState<string | null>(null);
-  const [reportFilename, setReportFilename] = useState<string>("session_report.pdf");
-  const [speakerAudioPath, setSpeakerAudioPath] = useState<string | null>(null);
+  const [report, setReport] = useState<SessionReport | null>(null);
   const [showSummaryModal, setShowSummaryModal] = useState<boolean>(false);
 
   // View & Filters
@@ -650,11 +651,7 @@ export default function LiveTranscriptPage() {
     setTranscriptionResult(null);
     setActiveAudioSrc(null);
     setReportAudioFile(null);
-    setReportPdfUrl((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      return null;
-    });
-    setSpeakerAudioPath(null);
+    setReport(null);
     info("Transcript cleared.");
   };
 
@@ -833,13 +830,7 @@ export default function LiveTranscriptPage() {
     loadSchedules();
   }, [loadSchedules]);
 
-  useEffect(() => {
-    return () => {
-      if (reportPdfUrl) URL.revokeObjectURL(reportPdfUrl);
-    };
-  }, [reportPdfUrl]);
-
-  // Call Clinical Summary / Session Report PDF API (POST /api/clinical/summary)
+  // Call Clinical Summary / Session Report (DOCX) API (POST /api/clinical/summary)
   const handleGenerateClinicalSummary = async () => {
     if (!selectedScheduleId) {
       toastError("Please select a schedule from the dropdown.");
@@ -852,9 +843,22 @@ export default function LiveTranscriptPage() {
       return;
     }
 
+    if (report?.edited && !report.published) {
+      const result = await Swal.fire({
+        title: "Regenerate report?",
+        text: "Your edits to the current report have not been published and will be lost.",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonColor: "#AA2D7B",
+        cancelButtonColor: "#6B7280",
+        confirmButtonText: "Yes, regenerate",
+      });
+      if (!result.isConfirmed) return;
+    }
+
     setIsGeneratingSummary(true);
     try {
-      info("Generating session report PDF...");
+      info("Generating session report...");
       const { blob, filename, speakerAudioPath: audioPath } = await generateClinicalSummary({
         scheduleId: selectedScheduleId,
         document: reportDocumentFile,
@@ -862,30 +866,23 @@ export default function LiveTranscriptPage() {
         audio: reportAudioFile,
       });
 
-      const nextUrl = URL.createObjectURL(blob);
-      setReportPdfUrl((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return nextUrl;
+      const scheduleId = Number(selectedScheduleId);
+      setReport({
+        file: new File([blob], filename, { type: DOCX_MIME }),
+        scheduleId,
+        scheduleTitle: schedules.find((s) => s.id === scheduleId)?.title || `Schedule #${scheduleId}`,
+        speakerAudioPath: audioPath,
+        edited: false,
+        published: false,
       });
-      setReportFilename(filename);
-      setSpeakerAudioPath(audioPath);
       setShowSummaryModal(true);
-      success("Session report PDF generated successfully!");
+      success("Session report generated. Review it, then publish.");
     } catch (err: any) {
       console.error("Clinical summary generation failed:", err);
-      toastError(err?.message || "Failed to generate session report PDF.");
+      toastError(err?.message || "Failed to generate session report.");
     } finally {
       setIsGeneratingSummary(false);
     }
-  };
-
-  const handleDownloadReportPdf = () => {
-    if (!reportPdfUrl) return;
-    const link = document.createElement("a");
-    link.href = reportPdfUrl;
-    link.download = reportFilename || "session_report.pdf";
-    link.click();
-    success("Session report PDF downloaded!");
   };
 
   // Filtered turns based on search
@@ -1207,16 +1204,16 @@ export default function LiveTranscriptPage() {
                 )}
               </div>
 
-              {/* SESSION REPORT PDF CARD (POST /api/clinical/summary) */}
+              {/* SESSION REPORT CARD (POST /api/clinical/summary) */}
               <div className="bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 shadow-xs space-y-4">
                 <div className="flex items-start justify-between gap-2 border-b border-gray-100 dark:border-gray-700 pb-3">
                   <div>
                     <h3 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
                       <PdfFileIcon className="w-5 h-5 text-brand-500 dark:text-brand-400" />
-                      <span>Session Report PDF</span>
+                      <span>Session Report</span>
                     </h3>
                     <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                      Generate PDF with key takeaways, summary &amp; evidence matrix
+                      Generate an editable Word document, review it, then publish it
                     </p>
                   </div>
                   <button
@@ -1375,12 +1372,12 @@ export default function LiveTranscriptPage() {
                   {isGeneratingSummary ? (
                     <>
                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Generating Session Report PDF...</span>
+                      <span>Generating Session Report...</span>
                     </>
                   ) : (
                     <>
                       <PdfFileIcon className="w-4 h-4" />
-                      <span>{reportPdfUrl ? "Regenerate Session Report PDF" : "Generate Session Report PDF"}</span>
+                      <span>{report ? "Regenerate Session Report" : "Generate Session Report"}</span>
                     </>
                   )}
                 </button>
@@ -1604,7 +1601,7 @@ export default function LiveTranscriptPage() {
               </div>
 
               {/* Output Footer Actions Bar */}
-              {(turns.length > 0 || hasLiveText || reportPdfUrl || reportDocumentFile) && (
+              {(turns.length > 0 || hasLiveText || report || reportDocumentFile) && (
                 <div className="p-4 border-t border-gray-100 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-750/30 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <button
@@ -1630,9 +1627,9 @@ export default function LiveTranscriptPage() {
                     </button>
                   </div>
 
-                  {/* Clinical Summary / Session Report PDF Actions */}
+                  {/* Clinical Summary / Session Report Actions */}
                   <div className="flex items-center gap-2">
-                    {reportPdfUrl && (
+                    {report && (
                       <button
                         type="button"
                         onClick={() => setShowSummaryModal(true)}
@@ -1642,7 +1639,7 @@ export default function LiveTranscriptPage() {
                           <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                           <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                         </svg>
-                        <span>View Report PDF</span>
+                        <span>Edit Report</span>
                       </button>
                     )}
                     <button
@@ -1657,19 +1654,19 @@ export default function LiveTranscriptPage() {
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-brand-500 hover:bg-brand-600 text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       title={
                         !selectedScheduleId
-                          ? "Select a schedule in the Session Report PDF card first"
-                          : "Generate session report PDF via POST /api/clinical/summary"
+                          ? "Select a schedule in the Session Report card first"
+                          : "Generate the session report as a Word document"
                       }
                     >
                       {isGeneratingSummary ? (
                         <>
                           <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                          <span>Generating PDF...</span>
+                          <span>Generating...</span>
                         </>
                       ) : (
                         <>
                           <PdfFileIcon className="w-3.5 h-3.5 text-white" />
-                          <span>{reportPdfUrl ? "Regenerate Report PDF" : "Generate Report PDF"}</span>
+                          <span>{report ? "Regenerate Report" : "Generate Report"}</span>
                         </>
                       )}
                     </button>
@@ -1677,14 +1674,14 @@ export default function LiveTranscriptPage() {
                 </div>
               )}
 
-              {/* INLINE GENERATED REPORT PDF CARD */}
-              {reportPdfUrl && (
+              {/* INLINE GENERATED REPORT CARD */}
+              {report && (
                 <div className="p-4 sm:p-5 border-t border-brand-100 dark:border-brand-900/50 bg-gradient-to-br from-brand-50/50 to-brand-50/30 dark:from-brand-950/20 dark:to-brand-950/20 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-emerald-500" />
                       <h4 className="text-xs font-bold uppercase tracking-wider text-brand-900 dark:text-brand-300">
-                        Session Report PDF Ready — {reportFilename}
+                        {report.published ? "Session Report Published" : "Session Report Ready"} — {report.file.name}
                       </h4>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1693,20 +1690,20 @@ export default function LiveTranscriptPage() {
                         onClick={() => setShowSummaryModal(true)}
                         className="px-2.5 py-1 text-xs font-medium rounded-md bg-white dark:bg-gray-800 border border-brand-200 dark:border-brand-800 text-brand-600 dark:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-900/40 transition-colors cursor-pointer"
                       >
-                        Preview PDF
+                        {report.published ? "Edit" : "Edit & Publish"}
                       </button>
                       <button
                         type="button"
-                        onClick={handleDownloadReportPdf}
+                        onClick={() => downloadFile(report.file)}
                         className="px-2.5 py-1 text-xs font-semibold rounded-md bg-brand-500 hover:bg-brand-600 text-white transition-colors cursor-pointer"
                       >
-                        Download PDF
+                        Download DOCX
                       </button>
                     </div>
                   </div>
-                  {speakerAudioPath && (
+                  {report.speakerAudioPath && (
                     <p className="text-[11px] text-gray-600 dark:text-gray-300 font-mono">
-                      Stored Speaker Audio: {speakerAudioPath}
+                      Stored Speaker Audio: {report.speakerAudioPath}
                     </p>
                   )}
                 </div>
@@ -1716,77 +1713,13 @@ export default function LiveTranscriptPage() {
         </main>
       </div>
 
-      {/* SESSION REPORT PDF MODAL */}
-      {showSummaryModal && reportPdfUrl && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl max-w-4xl w-full p-6 space-y-4 border border-gray-200 dark:border-gray-700 max-h-[92vh] flex flex-col">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-brand-100 dark:bg-brand-900/50 text-brand-500 dark:text-brand-300 flex items-center justify-center">
-                  <PdfFileIcon className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                    <span>Session Report PDF</span>
-                    <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                      Generated
-                    </span>
-                  </h3>
-                  <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                    {reportFilename}
-                    {speakerAudioPath ? ` · Audio saved: ${speakerAudioPath}` : ""}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowSummaryModal(false)}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer"
-                title="Close"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Modal PDF Preview */}
-            <div className="flex-1 min-h-[460px]">
-              <iframe
-                src={reportPdfUrl}
-                title={reportFilename}
-                className="w-full h-[520px] rounded-xl border border-gray-200 dark:border-gray-700 bg-white"
-              />
-            </div>
-
-            {/* Modal Actions */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100 dark:border-gray-700">
-              <div className="flex items-center gap-2">
-                <a
-                  href={reportPdfUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700 text-xs font-semibold text-gray-700 dark:text-gray-200 transition-colors"
-                >
-                  Open in New Tab
-                </a>
-                <button
-                  type="button"
-                  onClick={handleDownloadReportPdf}
-                  className="px-3.5 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white transition-colors cursor-pointer"
-                >
-                  Download PDF
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowSummaryModal(false)}
-                className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-gray-900 hover:bg-black dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 transition-colors cursor-pointer"
-              >
-                Done
-              </button>
-            </div>
-          </div>
-        </div>
+      {/* SESSION REPORT EDITOR */}
+      {showSummaryModal && report && (
+        <SessionReportModal
+          report={report}
+          onChange={setReport}
+          onClose={() => setShowSummaryModal(false)}
+        />
       )}
     </>
   );

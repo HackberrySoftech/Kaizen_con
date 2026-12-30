@@ -37,6 +37,7 @@ export const API_ENDPOINTS = {
   KNOWLEDGE_QUESTIONS: `${API_BASE_URL}/knowledge/questions`,
   SCHEDULE_EVIDENCE_MATRIX: `${API_BASE_URL}/schedules/evidence-matrix`,
   CLINICAL_SUMMARY: `${API_BASE_URL}/clinical/summary`,
+  CLINICAL_SUMMARY_PUBLISH: `${API_BASE_URL}/clinical/summary/publish`,
   CLINICAL_TRANSCRIBE: `${API_BASE_URL}/clinical/transcribe`,
   
   NOTIFICATIONS: `${API_BASE_URL}/notifications`,
@@ -2360,7 +2361,7 @@ export const previewTemplate = async (templateId, name = 'Dr. Example') => {
  * Create Live Poll API
  * Endpoint: POST http://192.168.29.201:8000/polling/api/admin/polls
  * Header: x-admin-api-key
- * Request: { question: string, options: string[], poll_status?: 'before' | 'after', schedule_id?: number, publish_status?: 'active' | 'draft' }
+ * Request: { question: string, options: string[], poll_status?: 'before' | 'after', schedule_id?: number, publish_status?: 'active' | 'draft', valid_seconds?: number }
  * Response (201): { id, question, options: [{ id, text, votes }], is_active, publish_status, poll_url, qr_code_url, music_url }
  */
 export const createPoll = async (pollData) => {
@@ -2393,6 +2394,10 @@ export const createPoll = async (pollData) => {
     // 'active' starts the poll and notifies all delegates, 'draft' keeps it hidden. The API default is 'active'.
     if (pollData.publish_status) {
       payload.publish_status = pollData.publish_status;
+    }
+    // How long the poll accepts votes, in seconds
+    if (pollData.valid_seconds) {
+      payload.valid_seconds = Number(pollData.valid_seconds);
     }
 
     const response = await fetch(`${BASE_URL}/polling/api/admin/polls`, {
@@ -3729,8 +3734,10 @@ export const clearEvidenceMatrix = async (scheduleId) =>
     'Failed to clear evidence matrix'
   );
 
+const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
 /**
- * Generate a KaizenCon conference session report PDF
+ * Generate a KaizenCon conference session report as an editable DOCX
  * Endpoint: POST /api/clinical/summary (multipart/form-data)
  * Fields: schedule_id (required integer), document (optional PDF/DOCX/PPTX),
  *         transcript (optional string, max 50000), audio (optional audio file)
@@ -3773,7 +3780,7 @@ export const generateClinicalSummary = async ({
 
     const response = await fetch(API_ENDPOINTS.CLINICAL_SUMMARY, {
       method: "POST",
-      headers: bearerHeaders({ Accept: "application/pdf, application/json" }),
+      headers: bearerHeaders({ Accept: `${DOCX_MIME}, application/json` }),
       body: formData,
     });
 
@@ -3794,7 +3801,7 @@ export const generateClinicalSummary = async ({
     const disposition = response.headers.get("Content-Disposition");
     const filename = extractFilenameFromDisposition(
       disposition,
-      `session_report_${parsedId}.pdf`
+      `session_report_${parsedId}.docx`
     );
     const speakerAudioPath = response.headers.get("X-Speaker-Audio-Path");
 
@@ -3803,6 +3810,48 @@ export const generateClinicalSummary = async ({
     console.error("Error in generateClinicalSummary API:", error);
     throw error;
   }
+};
+
+/**
+ * Publish the reviewed session report: the DOCX is converted to PDF and saved as the schedule's session_pdf
+ * Endpoint: POST /api/clinical/summary/publish (multipart/form-data)
+ * Header: x-admin-api-key
+ * Fields: schedule_id (required integer), document (required DOCX, max 25 MB), notify (boolean)
+ *
+ * @param {{ scheduleId: number | string, document: File, notify?: boolean }} params
+ * @returns {Promise<any>} { code, message, results: [schedule] }
+ */
+export const publishClinicalSummary = async ({ scheduleId, document, notify = true }) => {
+  const formData = new FormData();
+  formData.append('schedule_id', String(Number(scheduleId)));
+  formData.append('document', document, document.name);
+  formData.append('notify', String(Boolean(notify)));
+
+  const headers = bearerHeaders({ Accept: 'application/json' });
+  const adminApiKey = import.meta.env?.VITE_POLL_KEY;
+  if (adminApiKey) {
+    headers['x-admin-api-key'] = adminApiKey;
+  }
+
+  const response = await fetch(API_ENDPOINTS.CLINICAL_SUMMARY_PUBLISH, {
+    method: 'POST',
+    headers,
+    body: formData,
+  });
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    let errMsg = data?.detail || data?.error_message || data?.message;
+    if (Array.isArray(errMsg)) {
+      errMsg = errMsg.map((e) => e?.msg || JSON.stringify(e)).join('; ');
+    }
+    throw new Error(
+      typeof errMsg === 'string' && errMsg.trim()
+        ? errMsg
+        : `Failed to publish session report (${response.status})`
+    );
+  }
+  return data;
 };
 
 /**
@@ -3923,5 +3972,6 @@ export default {
   saveEvidenceMatrix,
   clearEvidenceMatrix,
   generateClinicalSummary,
+  publishClinicalSummary,
   transcribeClinicalAudio,
 };

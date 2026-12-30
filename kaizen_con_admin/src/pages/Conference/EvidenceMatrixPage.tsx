@@ -536,29 +536,29 @@ export default function EvidenceMatrixPage() {
         <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
           <form
             onSubmit={handleSave}
-            className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-3xl w-full p-6 space-y-4 border border-gray-200 dark:border-gray-700 max-h-[90vh] overflow-y-auto"
+            className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-6xl w-full p-5 sm:p-8 space-y-7 border border-gray-200 dark:border-gray-700 max-h-[90vh] overflow-y-auto"
           >
             <div>
-              <h3 className="text-lg font-bold text-gray-900 dark:text-white">Evidence Matrix</h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              <h3 className="text-2xl font-bold text-gray-900 dark:text-white">Evidence Matrix</h3>
+              <p className="text-base text-gray-500 dark:text-gray-400 mt-1">
                 {editing.title} · ID {editing.schedule_id}
               </p>
               {isFetchingRow && (
-                <p className="flex items-center gap-1.5 text-[11px] text-gray-400 mt-1.5">
+                <p className="flex items-center gap-1.5 text-sm text-gray-400 mt-1.5">
                   <span className="w-3 h-3 border-2 border-[#AA2D7B] border-t-transparent rounded-full animate-spin" />
                   Loading saved evidence...
                 </p>
               )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-7">
               {FIELDS.map((f, i) => {
                 const value = form[f.key];
                 const hasLegacyValue = Boolean(value && !f.options.includes(value));
                 return (
                   <div key={f.key} className={i === FIELDS.length - 1 ? "md:col-span-2" : ""}>
-                    <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <span className="block text-xs font-semibold text-gray-600 dark:text-gray-300">
+                    <div className="flex items-center justify-between gap-2 mb-2.5">
+                      <span className="block text-base font-semibold text-gray-600 dark:text-gray-300">
                         {f.label}
                       </span>
                       {value && (
@@ -566,19 +566,19 @@ export default function EvidenceMatrixPage() {
                           type="button"
                           onClick={() => setForm((prev) => ({ ...prev, [f.key]: "" }))}
                           disabled={isFetchingRow || isSaving}
-                          className="text-[11px] font-medium text-gray-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer disabled:opacity-50"
+                          className="text-sm font-medium text-gray-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer disabled:opacity-50"
                         >
                           Clear
                         </button>
                       )}
                     </div>
-                    <div role="radiogroup" aria-label={f.label} className="flex flex-wrap gap-2">
+                    <div role="radiogroup" aria-label={f.label} className="flex flex-wrap gap-3">
                       {f.options.map((option) => {
                         const checked = value === option;
                         return (
                           <label
                             key={option}
-                            className={`inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium transition-colors cursor-pointer select-none ${
+                            className={`inline-flex items-center gap-2.5 px-4 py-3 rounded-lg border text-base font-medium transition-colors cursor-pointer select-none ${
                               checked
                                 ? "border-[#AA2D7B] bg-[#AA2D7B]/10 text-[#AA2D7B] dark:text-pink-300 dark:bg-[#AA2D7B]/20 font-semibold"
                                 : "border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 hover:border-gray-300 dark:hover:border-gray-600"
@@ -591,14 +591,14 @@ export default function EvidenceMatrixPage() {
                               checked={checked}
                               onChange={() => setForm((prev) => ({ ...prev, [f.key]: option }))}
                               disabled={isFetchingRow || isSaving}
-                              className="w-3.5 h-3.5 accent-[#AA2D7B] cursor-pointer disabled:cursor-not-allowed"
+                              className="w-[18px] h-[18px] accent-[#AA2D7B] cursor-pointer disabled:cursor-not-allowed"
                             />
                             <span>{option}</span>
                           </label>
                         );
                       })}
                       {hasLegacyValue && (
-                        <label className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-[#AA2D7B] bg-[#AA2D7B]/10 text-[#AA2D7B] dark:text-pink-300 dark:bg-[#AA2D7B]/20 text-xs font-semibold cursor-pointer select-none">
+                        <label className="inline-flex items-center gap-2.5 px-4 py-3 rounded-lg border border-[#AA2D7B] bg-[#AA2D7B]/10 text-[#AA2D7B] dark:text-pink-300 dark:bg-[#AA2D7B]/20 text-base font-semibold cursor-pointer select-none">
                           <input
                             type="radio"
                             name={`evidence-field-${f.key}`}
@@ -606,7 +606,7 @@ export default function EvidenceMatrixPage() {
                             checked
                             onChange={() => setForm((prev) => ({ ...prev, [f.key]: value }))}
                             disabled={isFetchingRow || isSaving}
-                            className="w-3.5 h-3.5 accent-[#AA2D7B] cursor-pointer"
+                            className="w-[18px] h-[18px] accent-[#AA2D7B] cursor-pointer"
                           />
                           <span>{value} (current)</span>
                         </label>
@@ -616,21 +616,21 @@ export default function EvidenceMatrixPage() {
                 );
               })}
             </div>
-            <p className="text-[11px] text-gray-400">Use &ldquo;Clear&rdquo; on a field to leave it empty.</p>
+            <p className="text-sm text-gray-400">Use &ldquo;Clear&rdquo; on a field to leave it empty.</p>
 
             <div className="flex items-center justify-end gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => setEditing(null)}
                 disabled={isSaving}
-                className="px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                className="px-6 py-3 text-base font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isSaving || isFetchingRow}
-                className="px-4 py-2 text-sm font-semibold bg-[#AA2D7B] hover:bg-[#8e2566] text-white rounded-lg transition-colors disabled:opacity-60"
+                className="px-6 py-3 text-base font-semibold bg-[#AA2D7B] hover:bg-[#8e2566] text-white rounded-lg transition-colors disabled:opacity-60"
               >
                 {isSaving ? "Saving..." : "Save Evidence"}
               </button>
