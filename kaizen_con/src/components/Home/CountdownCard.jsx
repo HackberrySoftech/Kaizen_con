@@ -1,42 +1,110 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import './CountdownCard.css';
 import timerBgImg from '../../assets/home/confrence.png';
+import { launchConfetti } from './confetti';
 
-const calculateTimeLeft = () => {
-  // Target: 1 January 2027 00:00:00 local time
-  const targetDate = new Date(2027, 0, 1, 0, 0, 0);
-  const now = new Date();
-  const diff = targetDate.getTime() - now.getTime();
+// Fixed to India time (+05:30) so every visitor sees the same countdown
+const EVENT_START = Date.parse('2027-01-01T08:00:00+05:30');
+const EVENT_END = Date.parse('2027-01-03T20:00:00+05:30');
+
+const CONFETTI_SEEN_KEY = 'kaizencon_confetti_day';
+
+const HEADLINES = {
+  before: 'Starts In',
+  live: 'Has Begun!',
+  ended: 'Thank You for Joining!',
+};
+
+/**
+ * Preview links, for checking the page before the event:
+ *   /?confetti-test        the last 5 seconds of the countdown, then the confetti
+ *   /?confetti-test=ended  the page after the event
+ */
+const getTestOffset = () => {
+  const test = new URLSearchParams(window.location.search).get('confetti-test');
+  if (test === null) return null;
+  return (test === 'ended' ? EVENT_END : EVENT_START - 5000) - Date.now();
+};
+
+const calculateTimeLeft = (offset) => {
+  const now = Date.now() + (offset ?? 0);
+  const diff = EVENT_START - now;
 
   if (diff <= 0) {
-    return { days: 0, hours: 0, minutes: 0, seconds: 0, isPast: true };
+    return { days: 0, hours: 0, minutes: 0, seconds: 0, phase: now < EVENT_END ? 'live' : 'ended' };
   }
 
+  // Rounded up, so the countdown shows 00 only once the event has started
+  const totalSeconds = Math.ceil(diff / 1000);
   return {
-    days: Math.floor(diff / (1000 * 60 * 60 * 24)),
-    hours: Math.floor((diff / (1000 * 60 * 60)) % 24),
-    minutes: Math.floor((diff / (1000 * 60)) % 60),
-    seconds: Math.floor((diff / 1000) % 60),
-    isPast: false
+    days: Math.floor(totalSeconds / 86400),
+    hours: Math.floor(totalSeconds / 3600) % 24,
+    minutes: Math.floor(totalSeconds / 60) % 60,
+    seconds: totalSeconds % 60,
+    phase: 'before'
   };
 };
 
+const getIndiaDate = () => new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+const hasSeenConfettiToday = () => {
+  try {
+    return window.localStorage.getItem(CONFETTI_SEEN_KEY) === getIndiaDate();
+  } catch {
+    return false;
+  }
+};
+
+const markConfettiSeen = () => {
+  try {
+    window.localStorage.setItem(CONFETTI_SEEN_KEY, getIndiaDate());
+  } catch {
+    // Storage can be blocked; the confetti then plays on every visit
+  }
+};
+
 export default function CountdownCard() {
-  const [timeLeft, setTimeLeft] = useState(calculateTimeLeft);
+  const [testOffset] = useState(getTestOffset);
+  const [timeLeft, setTimeLeft] = useState(() => calculateTimeLeft(testOffset));
+  const [openedBeforeStart] = useState(timeLeft.phase === 'before');
+  const [isCelebrating, setIsCelebrating] = useState(false);
+  const { phase } = timeLeft;
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setTimeLeft(calculateTimeLeft());
-    }, 1000);
+    let timer;
+    // Ticks on each full second, so the start is shown at exactly 8:00:00
+    const scheduleTick = () => {
+      const now = Date.now() + (testOffset ?? 0);
+      timer = setTimeout(() => {
+        setTimeLeft(calculateTimeLeft(testOffset));
+        scheduleTick();
+      }, 1000 - (now % 1000) + 5);
+    };
+    scheduleTick();
 
-    return () => clearInterval(timer);
-  }, []);
+    return () => clearTimeout(timer);
+  }, [testOffset]);
+
+  // Confetti for everyone watching when the event starts, then once a day per visitor until it ends
+  useEffect(() => {
+    if (phase !== 'live') return undefined;
+    if (!openedBeforeStart && hasSeenConfettiToday()) return undefined;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+
+    return launchConfetti({
+      delay: openedBeforeStart ? 0 : 800,
+      onStart: () => {
+        setIsCelebrating(true);
+        if (testOffset === null) markConfettiSeen();
+      },
+    });
+  }, [phase, openedBeforeStart, testOffset]);
 
   const formatNumber = (num) => String(num).padStart(2, '0');
 
   return (
     <div className="countdown-wrapper" aria-label="KaizenCon 2027 Countdown">
-      <div className="countdown-card">
+      <div className={`countdown-card${isCelebrating ? ' is-celebrating' : ''}`}>
         {/* Conference microphone and floral table background on the right */}
         <div
           className="countdown-bg-image"
@@ -64,7 +132,7 @@ export default function CountdownCard() {
             </div>
             <div className="countdown-title-stack">
               <span className="countdown-conf-title">KaizenCon 2027</span>
-              <span className="countdown-starts-in">Starts In</span>
+              <span className="countdown-starts-in">{HEADLINES[phase]}</span>
             </div>
           </div>
 
