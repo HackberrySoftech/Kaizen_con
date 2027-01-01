@@ -18,6 +18,8 @@ interface SchedulePickerProps {
   value: string;
   onChange: (id: string) => void;
   loading?: boolean;
+  /** Text shown when no session is selected. */
+  placeholder?: string;
 }
 
 const PANEL_MAX_HEIGHT = 420;
@@ -53,6 +55,7 @@ export default function SchedulePicker({
   value,
   onChange,
   loading = false,
+  placeholder = "Select a session",
 }: SchedulePickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -192,7 +195,7 @@ export default function SchedulePicker({
           </span>
         ) : (
           <span className="text-sm text-gray-500 dark:text-gray-400">
-            {value ? `Schedule #${value}` : loading ? "Loading schedules..." : "Select a session"}
+            {value ? `Schedule #${value}` : loading ? "Loading schedules..." : placeholder}
           </span>
         )}
       </button>

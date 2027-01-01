@@ -87,7 +87,7 @@ export default function PollsPage() {
   // Filtering & Search
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("All");
-  const [categoryFilter, setCategoryFilter] = useState<string>("All");
+  const [sessionFilter, setSessionFilter] = useState(""); // schedule id, "" = all sessions
 
   // Create & Edit Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -416,9 +416,25 @@ export default function PollsPage() {
     };
   }, [connectWebSocket]);
 
+  // Polls of the session chosen in the filter (all polls when none is chosen)
+  const sessionPolls = useMemo(
+    () =>
+      sessionFilter
+        ? polls.filter((p) => p.scheduleId != null && String(p.scheduleId) === sessionFilter)
+        : polls,
+    [polls, sessionFilter]
+  );
+
+  // Current Poll Object (defaults to currentPollId or the first poll of the chosen session)
+  const currentPoll = useMemo(
+    () => sessionPolls.find((p) => p.id === currentPollId) || sessionPolls[0] || null,
+    [sessionPolls, currentPollId]
+  );
+  const shownPollId = currentPoll?.id;
+
   // Auto-sync interval when Presenter, Live Results modal, or Current Poll showcase is active
   useEffect(() => {
-    const activePollId = presenterPoll?.id || liveResultsPoll?.id || currentPollId;
+    const activePollId = presenterPoll?.id || liveResultsPoll?.id || shownPollId;
     if (!activePollId || !isLiveAutoSync) return;
 
     // Initial immediate fetch
@@ -429,16 +445,7 @@ export default function PollsPage() {
     }, 3000);
 
     return () => clearInterval(interval);
-  }, [presenterPoll?.id, liveResultsPoll?.id, currentPollId, isLiveAutoSync, syncPollResults]);
-
-  // Compute Categories for Filter
-  const categoriesList = useMemo(() => {
-    const set = new Set<string>();
-    polls.forEach((p) => {
-      if (p.category) set.add(p.category);
-    });
-    return Array.from(set);
-  }, [polls]);
+  }, [presenterPoll?.id, liveResultsPoll?.id, shownPollId, isLiveAutoSync, syncPollResults]);
 
   // KPI Calculations
   const stats = useMemo(() => {
@@ -449,11 +456,6 @@ export default function PollsPage() {
     const totalVotes = polls.reduce((acc, curr) => acc + curr.totalVotes, 0);
     return { total, active, closed, drafts, totalVotes };
   }, [polls]);
-
-  // Current Poll Object (defaults to currentPollId or first available poll)
-  const currentPoll = useMemo(() => {
-    return polls.find((p) => p.id === currentPollId) || (polls.length > 0 ? polls[0] : null);
-  }, [polls, currentPollId]);
 
   // A Before poll can get an After poll until one with the same question exists
   const canCreateAfterPoll =
@@ -476,7 +478,7 @@ export default function PollsPage() {
 
   // Filtered Polls
   const filteredPolls = useMemo(() => {
-    return polls.filter((poll) => {
+    return sessionPolls.filter((poll) => {
       const matchSearch =
         poll.question.toLowerCase().includes(search.toLowerCase()) ||
         getSessionName(poll).toLowerCase().includes(search.toLowerCase()) ||
@@ -490,12 +492,9 @@ export default function PollsPage() {
         (statusFilter === "Draft" && poll.status === "draft") ||
         (statusFilter === "Scheduled" && poll.status === "scheduled");
 
-      const matchCategory =
-        categoryFilter === "All" || poll.category === categoryFilter;
-
-      return matchSearch && matchStatus && matchCategory;
+      return matchSearch && matchStatus;
     });
-  }, [polls, search, statusFilter, categoryFilter, getSessionName]);
+  }, [sessionPolls, search, statusFilter, getSessionName]);
 
   // Load all sessions for the poll session names and the schedule dropdown -> GET /api/schedules
   const loadSchedules = useCallback(async () => {
@@ -979,23 +978,31 @@ export default function PollsPage() {
             })}
           </div>
 
-          {/* Category / Session Filter Dropdown */}
-          <div className="flex items-center gap-2 w-full md:w-auto">
-            <span className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">
-              Track Filter:
-            </span>
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#AA2D7B]"
-            >
-              <option value="All">All Tracks / Sessions</option>
-              {categoriesList.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
+          {/* Session Filter */}
+          <div className="w-full md:w-96">
+            <label htmlFor="poll_session_filter" className="sr-only">
+              Filter by session
+            </label>
+            <SchedulePicker
+              id="poll_session_filter"
+              schedules={schedules}
+              value={sessionFilter}
+              onChange={setSessionFilter}
+              loading={isLoadingSchedules}
+              placeholder="All sessions"
+            />
+            {schedulesError && (
+              <p role="alert" className="text-xs text-red-600 dark:text-red-400 mt-1.5">
+                Could not load sessions: {schedulesError}{" "}
+                <button
+                  type="button"
+                  onClick={loadSchedules}
+                  className="font-semibold underline cursor-pointer"
+                >
+                  Retry
+                </button>
+              </p>
+            )}
           </div>
         </div>
 
@@ -1014,7 +1021,7 @@ export default function PollsPage() {
               No polls found
             </h3>
             <p className="text-sm text-gray-500 dark:text-gray-400 max-w-sm mx-auto mt-1">
-              {search || statusFilter !== "All" || categoryFilter !== "All"
+              {search || statusFilter !== "All" || sessionFilter
                 ? "No polls match your current filter criteria. Try clearing search or filters."
                 : "Get started by creating the first live voting poll for your conference attendees."}
             </p>
@@ -1251,7 +1258,7 @@ export default function PollsPage() {
         {!isLoading && filteredPolls.length > 0 && (
           <div className="flex items-center justify-between pb-3 mb-4 border-b border-gray-100 dark:border-gray-800">
             <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
-              <span>All Conference Questions ({filteredPolls.length})</span>
+              <span>{sessionFilter ? "Session Questions" : "All Conference Questions"} ({filteredPolls.length})</span>
               <span className="text-xs font-normal text-gray-500 hidden sm:inline">
                 • Click "Show Results" on any question to view its live results
               </span>
@@ -1269,7 +1276,7 @@ export default function PollsPage() {
                 if (o.votes > highestVotes) highestVotes = o.votes;
               });
 
-              const isSelected = poll.id === currentPollId;
+              const isSelected = poll.id === shownPollId;
               const isLiveUpdated = recentUpdatedPollId === poll.id;
 
               return (
@@ -1443,16 +1450,16 @@ export default function PollsPage() {
                       }}
                       title="Show and inspect live results for this question"
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
-                        currentPollId === poll.id
+                        shownPollId === poll.id
                           ? "bg-[#AA2D7B] text-white shadow-xs"
                           : "text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/50 hover:bg-purple-100 dark:hover:bg-purple-900/60"
                       }`}
                     >
                       <span className="relative flex h-2 w-2">
-                        <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${currentPollId === poll.id ? "bg-white" : "bg-purple-500"}`}></span>
-                        <span className={`relative inline-flex rounded-full h-2 w-2 ${currentPollId === poll.id ? "bg-white" : "bg-purple-600"}`}></span>
+                        <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${shownPollId === poll.id ? "bg-white" : "bg-purple-500"}`}></span>
+                        <span className={`relative inline-flex rounded-full h-2 w-2 ${shownPollId === poll.id ? "bg-white" : "bg-purple-600"}`}></span>
                       </span>
-                      <span>{currentPollId === poll.id ? "Current Poll" : "Show Results"}</span>
+                      <span>{shownPollId === poll.id ? "Current Poll" : "Show Results"}</span>
                     </button>
 
                     {/* Live Results Monitor Modal Button */}

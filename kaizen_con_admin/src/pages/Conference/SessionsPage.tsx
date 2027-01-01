@@ -10,6 +10,7 @@ import {
   endLiveSession,
   deleteLiveSession,
   getSpeakers,
+  getSchedules,
 } from "../../api/ApiPath";
 import { TimePicker } from "../../components/common/TimePicker";
 import { useToast } from "../../context/ToastContext";
@@ -17,6 +18,7 @@ import Swal from "sweetalert2";
 
 export interface LiveSession {
   id: string;
+  schedule_id?: number | null;
   title: string;
   speaker_name: string | string[];
   venue?: string | null;
@@ -44,6 +46,29 @@ function formatSpeakerName(sp: SpeakerOption): string {
   if (!name) return `Speaker #${sp.id}`;
   if (name.toLowerCase().startsWith(salutation.toLowerCase())) return name;
   return `${salutation} ${name}`;
+}
+
+// "2027-01-01" -> "1 Jan"
+function formatDayDate(date: string): string {
+  const parsed = new Date(`${date}T00:00:00`);
+  if (isNaN(parsed.getTime())) return date;
+  return parsed.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+// "01:15 PM" or "13:15:00" -> minutes since midnight (Infinity when missing, so it sorts last)
+function timeToMinutes(time?: string | null): number {
+  const match = /^\s*(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]m)?/i.exec(time || "");
+  if (!match) return Infinity;
+  let hours = Number(match[1]);
+  const period = match[3]?.toLowerCase();
+  if (period) hours = (hours % 12) + (period === "pm" ? 12 : 0);
+  return hours * 60 + Number(match[2]);
+}
+
+function compareTimes(a?: string | null, b?: string | null): number {
+  const x = timeToMinutes(a);
+  const y = timeToMinutes(b);
+  return x === y ? 0 : x < y ? -1 : 1;
 }
 
 function speakerLabel(value: string | string[] | null | undefined): string {
@@ -187,7 +212,8 @@ export default function SessionsPage() {
 
   // Filters & Search
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("All"); // All | live | draft | ended
+  const [dayFilter, setDayFilter] = useState<string>("All"); // All | event date, e.g. "2027-01-01"
+  const [scheduleDates, setScheduleDates] = useState<Record<string, string>>({}); // schedule id -> event date
   const [categoryFilter, setCategoryFilter] = useState<string>("All");
 
   // Create Modal State
@@ -236,6 +262,21 @@ export default function SessionsPage() {
     }
   }, []);
 
+  // Sessions only carry a schedule_id, so the day comes from the linked schedule -> GET /api/schedules
+  const fetchScheduleDates = useCallback(async () => {
+    try {
+      const list: unknown = await getSchedules();
+      const dates: Record<string, string> = {};
+      (Array.isArray(list) ? list : []).forEach((s: { id: number; event_date?: string | null }) => {
+        if (s.event_date) dates[String(s.id)] = s.event_date.slice(0, 10);
+      });
+      setScheduleDates(dates);
+    } catch (err) {
+      console.error("Could not load schedule dates for the day filter:", err);
+      toastError("Could not load conference days. Click Refresh to try again.");
+    }
+  }, [toastError]);
+
   // Fetch Faculty Speakers for quick selection in modal
   const fetchSpeakersData = useCallback(async () => {
     try {
@@ -252,6 +293,10 @@ export default function SessionsPage() {
     fetchSessionsData();
     fetchSpeakersData();
   }, [fetchSessionsData, fetchSpeakersData]);
+
+  useEffect(() => {
+    fetchScheduleDates();
+  }, [fetchScheduleDates]);
 
   // Open Create Session Modal
   const handleOpenAddModal = () => {
@@ -486,10 +531,42 @@ export default function SessionsPage() {
 
  
 
+  // Event date of a session ("" when it is not linked to a schedule)
+  const getSessionDate = useCallback(
+    (s: LiveSession): string => (s.schedule_id != null && scheduleDates[String(s.schedule_id)]) || "",
+    [scheduleDates]
+  );
+
+  // Conference days in date order: Day 1, Day 2, Day 3
+  const conferenceDays = useMemo(
+    () =>
+      Array.from(new Set(Object.values(scheduleDates)))
+        .sort()
+        .map((date, index) => ({
+          date,
+          label: `Day ${index + 1} - ${formatDayDate(date)}`,
+          count: sessions.filter((s) => getSessionDate(s) === date).length,
+        })),
+    [scheduleDates, sessions, getSessionDate]
+  );
+
+  // Programme order: day, start time, end time. Sessions without a day go last.
+  const orderedSessions = useMemo(
+    () =>
+      [...sessions].sort(
+        (a, b) =>
+          (getSessionDate(a) || "9999").localeCompare(getSessionDate(b) || "9999") ||
+          compareTimes(a.start_time, b.start_time) ||
+          compareTimes(a.end_time, b.end_time) ||
+          (a.title || "").localeCompare(b.title || "")
+      ),
+    [sessions, getSessionDate]
+  );
+
   // Filtered Sessions
   const filteredSessions = useMemo(() => {
     const term = search.toLowerCase().trim();
-    return sessions.filter((s) => {
+    return orderedSessions.filter((s) => {
       const matchesSearch =
         !term ||
         (s.title && s.title.toLowerCase().includes(term)) ||
@@ -499,21 +576,19 @@ export default function SessionsPage() {
         (s.venue && s.venue.toLowerCase().includes(term)) ||
         (s.id && s.id.toLowerCase().includes(term));
 
-      const matchesStatus =
-        statusFilter === "All" ||
-        (s.status || "draft").toLowerCase() === statusFilter.toLowerCase();
+      const matchesDay = dayFilter === "All" || getSessionDate(s) === dayFilter;
 
       const matchesCategory =
         categoryFilter === "All" || s.category === categoryFilter;
 
-      return matchesSearch && matchesStatus && matchesCategory;
+      return matchesSearch && matchesDay && matchesCategory;
     });
-  }, [sessions, search, statusFilter, categoryFilter]);
+  }, [orderedSessions, search, dayFilter, categoryFilter, getSessionDate]);
 
   // Reset page when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, statusFilter, categoryFilter]);
+  }, [search, dayFilter, categoryFilter]);
 
   // Paginated Sessions
   const paginatedSessions = useMemo(() => {
@@ -545,16 +620,19 @@ export default function SessionsPage() {
         searchPlaceholder="Search by title, speaker, or category..."
         actionButton={
           <div className="flex flex-wrap items-center gap-2">
-            {/* Status Filter */}
+            {/* Day Filter */}
             <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label="Filter by day"
+              value={dayFilter}
+              onChange={(e) => setDayFilter(e.target.value)}
               className="px-2.5 py-1.5 text-xs border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-[#AA2D7B]"
             >
-              <option value="All">All Statuses ({sessions.length})</option>
-              <option value="live">Live Now ({stats.live})</option>
-              <option value="draft">Draft ({stats.draft})</option>
-              <option value="ended">Ended ({stats.ended})</option>
+              <option value="All">All Days ({sessions.length})</option>
+              {conferenceDays.map((day) => (
+                <option key={day.date} value={day.date}>
+                  {day.label} ({day.count})
+                </option>
+              ))}
             </select>
 
            
@@ -562,7 +640,10 @@ export default function SessionsPage() {
             {/* Refresh Button */}
             <button
               type="button"
-              onClick={() => fetchSessionsData()}
+              onClick={() => {
+                fetchSessionsData();
+                fetchScheduleDates();
+              }}
               disabled={loading}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:text-[#AA2D7B] transition-colors cursor-pointer"
               data-tooltip="Refresh Sessions"
@@ -659,16 +740,16 @@ export default function SessionsPage() {
               </div>
               <h3 className="mt-3 text-sm font-semibold text-gray-900 dark:text-white">No sessions found</h3>
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                {search || statusFilter !== "All" || categoryFilter !== "All"
+                {search || dayFilter !== "All" || categoryFilter !== "All"
                   ? "Try adjusting your search query or filter options."
                   : "Get started by creating your first interactive session."}
               </p>
-              {search || statusFilter !== "All" || categoryFilter !== "All" ? (
+              {search || dayFilter !== "All" || categoryFilter !== "All" ? (
                 <button
                   type="button"
                   onClick={() => {
                     setSearch("");
-                    setStatusFilter("All");
+                    setDayFilter("All");
                     setCategoryFilter("All");
                   }}
                   className="mt-3 px-3 py-1.5 text-xs text-[#AA2D7B] hover:underline"
@@ -706,6 +787,7 @@ export default function SessionsPage() {
                     const isLive = (session.status || "").toLowerCase() === "live";
                     const isDraft = (session.status || "draft").toLowerCase() === "draft";
                     const isEnded = (session.status || "").toLowerCase() === "ended";
+                    const sessionDay = conferenceDays.find((d) => d.date === getSessionDate(session));
 
                     return (
                       <tr
@@ -773,6 +855,11 @@ export default function SessionsPage() {
                         <td className="px-4 py-3.5 whitespace-nowrap text-gray-600 dark:text-gray-400">
                           {session.venue && (
                             <div className="font-medium text-gray-800 dark:text-gray-200">{session.venue}</div>
+                          )}
+                          {sessionDay && (
+                            <div className="text-[11px] font-semibold text-[#AA2D7B] dark:text-[#D85A9A]">
+                              {sessionDay.label}
+                            </div>
                           )}
                           <div className="text-[11px] text-gray-400 dark:text-gray-500">
                             {session.start_time ? `${session.start_time} - ${session.end_time || ""}` : formatDateTime(session.created_at)}
