@@ -9,6 +9,8 @@ export interface ScheduleOption {
   startTime: string;
   endTime: string;
   place: string;
+  /** Room name only, e.g. "Evidence Hall". */
+  hall?: string;
 }
 
 interface SchedulePickerProps {

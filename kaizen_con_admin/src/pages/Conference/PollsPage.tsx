@@ -71,6 +71,13 @@ const POLL_STAGES = [
 const DEFAULT_VALID_SECONDS = 20;
 const VALID_SECONDS_PRESETS = [10, 20, 30, 40];
 
+// "2027-01-01" -> "1 Jan"
+const formatDayDate = (date: string): string => {
+  const parsed = new Date(`${date}T00:00:00`);
+  if (isNaN(parsed.getTime())) return date;
+  return parsed.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+};
+
 const FIELD_LABEL = "block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5";
 const FIELD_INPUT =
   "w-full text-sm bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 rounded-xl px-3.5 py-2.5 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#AA2D7B]/30 focus:border-[#AA2D7B] transition";
@@ -88,6 +95,8 @@ export default function PollsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("All");
   const [sessionFilter, setSessionFilter] = useState(""); // schedule id, "" = all sessions
+  const [dayFilter, setDayFilter] = useState("All"); // All | event date, e.g. "2027-01-01"
+  const [hallFilter, setHallFilter] = useState("All"); // All | schedule room, e.g. "Evidence Hall"
 
   // Create & Edit Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -416,16 +425,81 @@ export default function PollsPage() {
     };
   }, [connectWebSocket]);
 
-  // Polls of the session chosen in the filter (all polls when none is chosen)
-  const sessionPolls = useMemo(
-    () =>
-      sessionFilter
-        ? polls.filter((p) => p.scheduleId != null && String(p.scheduleId) === sessionFilter)
-        : polls,
-    [polls, sessionFilter]
+  // Polls only carry a schedule_id, so the day and hall come from the linked schedule
+  const scheduleById = useMemo(
+    () => new Map(schedules.map((s) => [String(s.id), s])),
+    [schedules]
   );
 
-  // Current Poll Object (defaults to currentPollId or the first poll of the chosen session)
+  // Conference days in date order: Day 1, Day 2, Day 3
+  const conferenceDays = useMemo(
+    () =>
+      Array.from(new Set(schedules.map((s) => s.date).filter(Boolean)))
+        .sort()
+        .map((date, index) => ({
+          date,
+          label: `Day ${index + 1} - ${formatDayDate(date)}`,
+          count: polls.filter((p) => scheduleById.get(String(p.scheduleId))?.date === date).length,
+        })),
+    [schedules, polls, scheduleById]
+  );
+
+  // Halls in name order, counted within the selected day
+  const halls = useMemo(() => {
+    const dayPolls = polls.filter(
+      (p) => dayFilter === "All" || scheduleById.get(String(p.scheduleId))?.date === dayFilter
+    );
+    const names = new Set(schedules.flatMap((s) => (s.hall ? [s.hall] : [])));
+    return {
+      total: dayPolls.length,
+      options: Array.from(names)
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+        .map((name) => ({
+          name,
+          count: dayPolls.filter((p) => scheduleById.get(String(p.scheduleId))?.hall === name).length,
+        })),
+    };
+  }, [schedules, polls, dayFilter, scheduleById]);
+
+  // Sessions offered in the session filter: those of the chosen day and hall
+  const filterSchedules = useMemo(
+    () =>
+      schedules.filter(
+        (s) =>
+          (dayFilter === "All" || s.date === dayFilter) &&
+          (hallFilter === "All" || s.hall === hallFilter)
+      ),
+    [schedules, dayFilter, hallFilter]
+  );
+
+  // Change day or hall, dropping the chosen session when it is not part of the new selection
+  const handleDayHallChange = (day: string, hall: string) => {
+    setDayFilter(day);
+    setHallFilter(hall);
+    const chosen = scheduleById.get(sessionFilter);
+    if (
+      chosen &&
+      ((day !== "All" && chosen.date !== day) || (hall !== "All" && chosen.hall !== hall))
+    ) {
+      setSessionFilter("");
+    }
+  };
+
+  // Polls of the chosen day, hall and session (all polls when nothing is chosen)
+  const sessionPolls = useMemo(
+    () =>
+      polls.filter((p) => {
+        const schedule = scheduleById.get(String(p.scheduleId));
+        return (
+          (!sessionFilter || String(p.scheduleId) === sessionFilter) &&
+          (dayFilter === "All" || schedule?.date === dayFilter) &&
+          (hallFilter === "All" || schedule?.hall === hallFilter)
+        );
+      }),
+    [polls, sessionFilter, dayFilter, hallFilter, scheduleById]
+  );
+
+  // Current Poll Object (defaults to currentPollId or the first poll of the chosen day, hall and session)
   const currentPoll = useMemo(
     () => sessionPolls.find((p) => p.id === currentPollId) || sessionPolls[0] || null,
     [sessionPolls, currentPollId]
@@ -505,10 +579,11 @@ export default function PollsPage() {
       const items: ScheduleOption[] = (Array.isArray(list) ? list : []).map((s: any) => ({
         id: Number(s.id),
         title: s.title || `Schedule #${s.id}`,
-        date: s.event_date || "",
+        date: (s.event_date || "").slice(0, 10),
         startTime: s.start_time || "",
         endTime: s.end_time || "",
         place: [s.room, s.venue].filter(Boolean).join(", "),
+        hall: (s.room || "").trim(),
       }));
       items.sort((a, b) =>
         `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`)
@@ -957,7 +1032,7 @@ export default function PollsPage() {
           </div>
         )}
         {/* Filters Row */}
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 pb-5 mb-5 border-b border-gray-100 dark:border-gray-800">
+        <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-3 pb-5 mb-5 border-b border-gray-100 dark:border-gray-800">
           {/* Status Tabs */}
           <div className="flex flex-wrap items-center gap-1.5 p-1 bg-gray-100 dark:bg-gray-800/60 rounded-xl text-xs font-medium">
             {["All", "Active", "Closed", "Draft"].map((tab) => {
@@ -978,14 +1053,43 @@ export default function PollsPage() {
             })}
           </div>
 
-          {/* Session Filter */}
-          <div className="w-full md:w-96">
+          {/* Day, Hall & Session Filters */}
+          <div className="w-full xl:w-auto flex flex-col sm:flex-row sm:flex-wrap xl:flex-nowrap items-start gap-2">
+          <select
+            aria-label="Filter by day"
+            value={dayFilter}
+            onChange={(e) => handleDayHallChange(e.target.value, hallFilter)}
+            className="w-full sm:w-auto sm:max-w-52 px-3 py-2.5 text-sm border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-gray-800/80 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#AA2D7B]/30 focus:border-[#AA2D7B] cursor-pointer"
+          >
+            <option value="All">All Days ({polls.length})</option>
+            {conferenceDays.map((day) => (
+              <option key={day.date} value={day.date}>
+                {day.label} ({day.count})
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by hall"
+            value={hallFilter}
+            onChange={(e) => handleDayHallChange(dayFilter, e.target.value)}
+            className="w-full sm:w-auto sm:max-w-52 px-3 py-2.5 text-sm border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-gray-800/80 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-[#AA2D7B]/30 focus:border-[#AA2D7B] cursor-pointer"
+          >
+            <option value="All">All Halls ({halls.total})</option>
+            {halls.options.map((hall) => (
+              <option key={hall.name} value={hall.name}>
+                {hall.name} ({hall.count})
+              </option>
+            ))}
+          </select>
+
+          <div className="w-full sm:w-96 xl:w-80">
             <label htmlFor="poll_session_filter" className="sr-only">
               Filter by session
             </label>
             <SchedulePicker
               id="poll_session_filter"
-              schedules={schedules}
+              schedules={filterSchedules}
               value={sessionFilter}
               onChange={setSessionFilter}
               loading={isLoadingSchedules}
@@ -1004,6 +1108,7 @@ export default function PollsPage() {
               </p>
             )}
           </div>
+          </div>
         </div>
 
         {/* Empty State */}
@@ -1021,10 +1126,25 @@ export default function PollsPage() {
               No polls found
             </h3>
             <p className="text-sm text-gray-500 dark:text-gray-400 max-w-sm mx-auto mt-1">
-              {search || statusFilter !== "All" || sessionFilter
+              {search || statusFilter !== "All" || sessionFilter || dayFilter !== "All" || hallFilter !== "All"
                 ? "No polls match your current filter criteria. Try clearing search or filters."
                 : "Get started by creating the first live voting poll for your conference attendees."}
             </p>
+            {(search || statusFilter !== "All" || sessionFilter || dayFilter !== "All" || hallFilter !== "All") && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setStatusFilter("All");
+                  setSessionFilter("");
+                  setDayFilter("All");
+                  setHallFilter("All");
+                }}
+                className="mt-3 px-3 py-1.5 text-sm text-[#AA2D7B] hover:underline cursor-pointer"
+              >
+                Clear all filters
+              </button>
+            )}
             <div className="mt-5">
               <button
                 onClick={handleOpenAddModal}
@@ -1258,7 +1378,7 @@ export default function PollsPage() {
         {!isLoading && filteredPolls.length > 0 && (
           <div className="flex items-center justify-between pb-3 mb-4 border-b border-gray-100 dark:border-gray-800">
             <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
-              <span>{sessionFilter ? "Session Questions" : "All Conference Questions"} ({filteredPolls.length})</span>
+              <span>{sessionFilter ? "Session Questions" : dayFilter !== "All" || hallFilter !== "All" ? "Filtered Questions" : "All Conference Questions"} ({filteredPolls.length})</span>
               <span className="text-xs font-normal text-gray-500 hidden sm:inline">
                 • Click "Show Results" on any question to view its live results
               </span>

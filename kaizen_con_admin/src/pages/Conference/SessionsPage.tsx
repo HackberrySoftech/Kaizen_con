@@ -214,6 +214,8 @@ export default function SessionsPage() {
   const [search, setSearch] = useState("");
   const [dayFilter, setDayFilter] = useState<string>("All"); // All | event date, e.g. "2027-01-01"
   const [scheduleDates, setScheduleDates] = useState<Record<string, string>>({}); // schedule id -> event date
+  const [hallFilter, setHallFilter] = useState<string>("All"); // All | schedule room, e.g. "Evidence Hall"
+  const [scheduleHalls, setScheduleHalls] = useState<Record<string, string>>({}); // schedule id -> room
   const [categoryFilter, setCategoryFilter] = useState<string>("All");
 
   // Create Modal State
@@ -262,18 +264,22 @@ export default function SessionsPage() {
     }
   }, []);
 
-  // Sessions only carry a schedule_id, so the day comes from the linked schedule -> GET /api/schedules
-  const fetchScheduleDates = useCallback(async () => {
+  // Sessions only carry a schedule_id, so the day and hall come from the linked schedule -> GET /api/schedules
+  const fetchScheduleInfo = useCallback(async () => {
     try {
       const list: unknown = await getSchedules();
       const dates: Record<string, string> = {};
-      (Array.isArray(list) ? list : []).forEach((s: { id: number; event_date?: string | null }) => {
+      const halls: Record<string, string> = {};
+      (Array.isArray(list) ? list : []).forEach((s: { id: number; event_date?: string | null; room?: string | null }) => {
         if (s.event_date) dates[String(s.id)] = s.event_date.slice(0, 10);
+        const hall = (s.room || "").trim();
+        if (hall) halls[String(s.id)] = hall;
       });
       setScheduleDates(dates);
+      setScheduleHalls(halls);
     } catch (err) {
-      console.error("Could not load schedule dates for the day filter:", err);
-      toastError("Could not load conference days. Click Refresh to try again.");
+      console.error("Could not load schedules for the day and hall filters:", err);
+      toastError("Could not load conference days and halls. Click Refresh to try again.");
     }
   }, [toastError]);
 
@@ -295,8 +301,8 @@ export default function SessionsPage() {
   }, [fetchSessionsData, fetchSpeakersData]);
 
   useEffect(() => {
-    fetchScheduleDates();
-  }, [fetchScheduleDates]);
+    fetchScheduleInfo();
+  }, [fetchScheduleInfo]);
 
   // Open Create Session Modal
   const handleOpenAddModal = () => {
@@ -537,6 +543,12 @@ export default function SessionsPage() {
     [scheduleDates]
   );
 
+  // Hall of a session ("" when it is not linked to a schedule)
+  const getSessionHall = useCallback(
+    (s: LiveSession): string => (s.schedule_id != null && scheduleHalls[String(s.schedule_id)]) || "",
+    [scheduleHalls]
+  );
+
   // Conference days in date order: Day 1, Day 2, Day 3
   const conferenceDays = useMemo(
     () =>
@@ -549,6 +561,20 @@ export default function SessionsPage() {
         })),
     [scheduleDates, sessions, getSessionDate]
   );
+
+  // Halls in name order, counted within the selected day
+  const halls = useMemo(() => {
+    const daySessions = sessions.filter((s) => dayFilter === "All" || getSessionDate(s) === dayFilter);
+    return {
+      total: daySessions.length,
+      options: Array.from(new Set(Object.values(scheduleHalls)))
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+        .map((name) => ({
+          name,
+          count: daySessions.filter((s) => getSessionHall(s) === name).length,
+        })),
+    };
+  }, [scheduleHalls, sessions, dayFilter, getSessionDate, getSessionHall]);
 
   // Programme order: day, start time, end time. Sessions without a day go last.
   const orderedSessions = useMemo(
@@ -578,17 +604,19 @@ export default function SessionsPage() {
 
       const matchesDay = dayFilter === "All" || getSessionDate(s) === dayFilter;
 
+      const matchesHall = hallFilter === "All" || getSessionHall(s) === hallFilter;
+
       const matchesCategory =
         categoryFilter === "All" || s.category === categoryFilter;
 
-      return matchesSearch && matchesDay && matchesCategory;
+      return matchesSearch && matchesDay && matchesHall && matchesCategory;
     });
-  }, [orderedSessions, search, dayFilter, categoryFilter, getSessionDate]);
+  }, [orderedSessions, search, dayFilter, hallFilter, categoryFilter, getSessionDate, getSessionHall]);
 
   // Reset page when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, dayFilter, categoryFilter]);
+  }, [search, dayFilter, hallFilter, categoryFilter]);
 
   // Paginated Sessions
   const paginatedSessions = useMemo(() => {
@@ -635,14 +663,27 @@ export default function SessionsPage() {
               ))}
             </select>
 
-           
+            {/* Hall Filter */}
+            <select
+              aria-label="Filter by hall"
+              value={hallFilter}
+              onChange={(e) => setHallFilter(e.target.value)}
+              className="px-2.5 py-1.5 text-xs border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-[#AA2D7B]"
+            >
+              <option value="All">All Halls ({halls.total})</option>
+              {halls.options.map((hall) => (
+                <option key={hall.name} value={hall.name}>
+                  {hall.name} ({hall.count})
+                </option>
+              ))}
+            </select>
 
             {/* Refresh Button */}
             <button
               type="button"
               onClick={() => {
                 fetchSessionsData();
-                fetchScheduleDates();
+                fetchScheduleInfo();
               }}
               disabled={loading}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:text-[#AA2D7B] transition-colors cursor-pointer"
@@ -740,16 +781,17 @@ export default function SessionsPage() {
               </div>
               <h3 className="mt-3 text-sm font-semibold text-gray-900 dark:text-white">No sessions found</h3>
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                {search || dayFilter !== "All" || categoryFilter !== "All"
+                {search || dayFilter !== "All" || hallFilter !== "All" || categoryFilter !== "All"
                   ? "Try adjusting your search query or filter options."
                   : "Get started by creating your first interactive session."}
               </p>
-              {search || dayFilter !== "All" || categoryFilter !== "All" ? (
+              {search || dayFilter !== "All" || hallFilter !== "All" || categoryFilter !== "All" ? (
                 <button
                   type="button"
                   onClick={() => {
                     setSearch("");
                     setDayFilter("All");
+                    setHallFilter("All");
                     setCategoryFilter("All");
                   }}
                   className="mt-3 px-3 py-1.5 text-xs text-[#AA2D7B] hover:underline"
